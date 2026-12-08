@@ -2,6 +2,7 @@
 
 [![Test](https://github.com/SquengAG/SeeMyCICD/actions/workflows/test.yml/badge.svg)](https://github.com/SquengAG/SeeMyCICD/actions/workflows/test.yml)
 [![CodeQL](https://github.com/SquengAG/SeeMyCICD/actions/workflows/codeql.yml/badge.svg)](https://github.com/SquengAG/SeeMyCICD/actions/workflows/codeql.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/SquengAG/SeeMyCICD/badge)](https://scorecard.dev/viewer/?uri=github.com/SquengAG/SeeMyCICD)
 
 A Kotlin Multiplatform app for Android and iOS that exists to demonstrate, and to teach,
 **CI/CD for Kotlin Multiplatform apps**: from this GitHub repository to Google Play and the
@@ -51,6 +52,8 @@ flowchart TD
 | Continuous integration: [`test.yml`](.github/workflows/test.yml) | every push, pull request to `main`, Mondays | ✅ |
 | Code scanning: [`codeql.yml`](.github/workflows/codeql.yml), GitHub Actions and Swift | push and pull request to `main`, Mondays | ✅ |
 | Dependency updates: [`dependabot.yml`](.github/dependabot.yml), actions and Gradle | weekly, after a 7-day cooldown | ✅ |
+| Dependency graph: [`dependency-submission.yml`](.github/workflows/dependency-submission.yml), so Dependabot alerts cover Gradle | push to `main` | ✅ |
+| Supply-chain rating: [`scorecard.yml`](.github/workflows/scorecard.yml), OpenSSF Scorecard | push to `main`, Mondays | ✅ |
 | The build passport app (see [Architecture](#architecture)) | | ✅ |
 | Release to Play's internal track and to TestFlight: `release.yml` | tag `v*` | planned |
 | Promotion to production: `promote.yml` | manual, behind an approval | planned |
@@ -75,6 +78,20 @@ Supply-chain basics, in every workflow:
 - checkouts don't keep credentials (`persist-credentials: false`)
 - `concurrency` cancels superseded runs, keyed on the event as well, so the Monday run and a push
   to `main` never cancel each other
+
+Around the workflows:
+
+- **Dependabot** proposes updates for the actions and the Gradle dependencies, each a week after
+  its release. Its *alerts* about known vulnerabilities need the dependency graph, which GitHub
+  can't work out from a Gradle build by itself. `dependency-submission.yml` resolves the build
+  and submits it. The iOS app has no Swift packages: everything it depends on comes through
+  Gradle.
+- **[OpenSSF Scorecard](https://scorecard.dev)** rates all of the above, weekly, and its
+  findings appear in the Security tab next to CodeQL's.
+- **[SECURITY.md](SECURITY.md)** says how to report a vulnerability: in a public issue for the
+  apps, privately for the pipeline.
+- The iOS app is built in **Swift 6 language mode**, which checks for data races at compile
+  time.
 
 Self-hosted runners would add nothing here. In a public repository, GitHub-hosted runners are
 free, macOS included. A self-hosted runner on a public repository would also run the code of
@@ -118,6 +135,12 @@ runners make sense.
 
 Working on this repository with Claude Code? [CLAUDE.md](CLAUDE.md) has the conventions and the
 pitfalls.
+
+## Licence
+
+The code is under the [MIT License](LICENSE): reuse it as you like, as long as copies keep the
+copyright notice. The licence doesn't extend to Squeng AG's name or to the apps' store listings,
+so an app built from this project needs its own name and identifiers.
 
 ## Running it locally
 

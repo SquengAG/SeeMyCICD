@@ -4,9 +4,15 @@ import StoreKit
 /// The Swift half of the install-source adapter. StoreKit 2's `AppTransaction`, which tells
 /// TestFlight from the App Store, has no Objective-C API, so the Kotlin half
 /// (`IosInstallSourceLookup`) can't call it and asks this probe instead.
-final class AppTransactionProbe: StoreEnvironmentProbe {
+///
+/// Main-actor isolated, like the rest of the app: Kotlin/Native calls the probe on the main
+/// thread, because Swift calls the shared code's suspend functions there. The conformance is
+/// `@preconcurrency` because the Kotlin protocol says nothing about isolation. Swift checks at
+/// run time that it is called on the main thread.
+@MainActor
+final class AppTransactionProbe: @preconcurrency StoreEnvironmentProbe {
     func probe(completion: @escaping (InstallChannel) -> Void) {
-        Task { @MainActor in
+        Task {
             completion(await Self.channel())
         }
     }

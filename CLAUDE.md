@@ -36,6 +36,9 @@ way.
     lists two SHAs, and the `^{}` one is the commit).
   - Every checkout sets `persist-credentials: false`. Permissions are `contents: read` unless a
     job needs more.
+  - `scorecard.yml` must keep to Scorecard's publishing rules: no `env`, no `run` steps, and only
+    the actions its header lists. Otherwise Scorecard's API rejects the results, and the job
+    fails.
   - Before staging a workflow change, run zizmor:
     `python3 -m venv <scratch>/zizmor && <scratch>/zizmor/bin/pip install zizmor`, then
     `<scratch>/zizmor/bin/zizmor --offline --persona=pedantic .github/`. CI runs it too.
@@ -88,6 +91,10 @@ To see the app, install the Simulator build with `xcrun simctl install`, or the 
   suspend function; any other exception crashes the app. That's why `SeeMyCicd.pipeline()`
   returns a sealed `PipelineOverview` instead of throwing. Swift calls the suspend functions on the
   main thread (SwiftUI's `.task` and `.refreshable` already do).
+- **The iOS app is in Swift 6 language mode, and Kotlin's protocols carry no isolation.** A Swift
+  class that implements one, like `AppTransactionProbe`, is `@MainActor` and conforms with
+  `@preconcurrency`. Swift then traps at run time if Kotlin calls it off the main thread, so
+  don't add `withContext` or other thread switches in front of such a call.
 - **GitHub's API allows 60 unauthenticated requests an hour per IP address.** That count is
   shared with everything else on the same address, `curl` during development included. A refresh
   in the app costs two.

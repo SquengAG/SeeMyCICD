@@ -220,6 +220,13 @@ What shaped the Kotlin API that Swift sees:
 - **Objects** are reached through `.shared`: `IosComposition.shared.presenter(probe:)`.
 - **Default arguments aren't exported,** so every constructor Swift might call has to be
   callable without them. Here only the composition roots construct things.
+- **Swift 6 language mode** checks data races at compile time, and Kotlin's protocols carry no
+  isolation or `Sendable` information. Swift 6 therefore refused to let `AppTransactionProbe`
+  hand Kotlin's completion closure to a main-actor task. The probe is now `@MainActor`, and it
+  conforms with `@preconcurrency StoreEnvironmentProbe`. Swift then checks at run time that
+  Kotlin calls it on the main thread, which holds because Swift calls the suspend functions there
+  and nothing in `sharedLogic` switches threads. Calling the presenter's suspend functions from
+  SwiftUI needed no change.
 
 ## Tests
 

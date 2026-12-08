@@ -14,6 +14,33 @@ Store and account rules change, so recheck them before acting on them.
 
 See [docs/code.md](docs/code.md).
 
+## Stage 2b: quality and security basics
+
+Added on 8 December 2026, before the stores, so the pipeline that will ship the apps is watched
+from the start.
+
+Done by Claude:
+
+- [x] `dependency-submission.yml`: the Gradle build's resolved dependencies go to the dependency
+      graph, so Dependabot alerts cover them.
+- [x] `scorecard.yml`: OpenSSF Scorecard, weekly and on pushes to `main`, with a badge in the
+      README.
+- [x] `SECURITY.md`: public issues for the apps, private reports for the pipeline.
+- [x] The iOS app is built in Swift 6 language mode.
+- [x] The README and [docs/adopting.md](docs/adopting.md) describe all of the above.
+
+Paul, by hand:
+
+- [x] Choose a licence: MIT. Claude added `LICENSE` and a README section.
+- [ ] *Settings* → *Security and quality* (or *Code security*):
+  - Dependency graph on (the default for public repositories)
+  - Dependabot alerts and Dependabot security updates on
+  - Private vulnerability reporting on, since `SECURITY.md` points to it for the pipeline
+  - Secret scanning and push protection on, if they aren't already
+- [ ] After the first Scorecard run, look through its findings in the Security tab. Some will stay
+      low on purpose: Code-Review and Branch-Protection, as long as changes go straight to `main`
+      without pull requests, and Fuzzing.
+
 ## Stage 3: accounts, stores and settings (Paul, by hand)
 
 These can run alongside the other stages. Setting up the Play account has waiting times, so it
@@ -82,6 +109,11 @@ settle.
 - [ ] `androidApp/build.gradle.kts`:
   - `versionName` and `versionCode` from `-Pseemycicd.versionName` and `-Pseemycicd.buildNumber`
   - a release `signingConfig` that exists only when the upload key's variables are set
+  - R8 for the release build (`isMinifyEnabled = true`, `isShrinkResources = true`), which
+    makes the app smaller and harder to take apart. R8 can break code that relies on
+    reflection, kotlinx.serialization and Ktor among them, so install the release build on a
+    device and check every section before the first upload. Keep the mapping file as an
+    artifact, and upload it to Play for readable crash reports.
 - [ ] Gradle Play Publisher (`com.github.triplet.play`, 4.1.2 in December 2026). Check that it
       works with AGP 9.5, and that it accepts Application Default Credentials, i.e. Workload
       Identity Federation. Fallback: a service account's JSON key as a `testing` secret.
@@ -110,6 +142,11 @@ settle.
 - [ ] Prove on the first run that cloud-managed signing works without a development certificate
       on the runner. Fallback: manual signing with a distribution `.p12` and an App Store
       provisioning profile in a temporary keychain.
+- [ ] Privacy manifest: App Store Connect rejects an upload that uses one of Apple's "required
+      reason" APIs (file timestamps, system boot time, disk space, user defaults and others)
+      without declaring why in a `PrivacyInfo.xcprivacy`. Check whether the app or Kotlin/Native's
+      runtime uses any, and add `iosApp/iosApp/PrivacyInfo.xcprivacy` if so. At the latest, the
+      first upload will say, with ITMS-91053.
 - [ ] Check: the TestFlight build shows "TestFlight" and the same build number as Android's.
 
 ## Stage 6: promotion (Claude, then Paul)
@@ -120,6 +157,10 @@ settle.
 - [ ] Submit to the App Store by hand the first time: metadata, screenshots, review notes, and a
       phased release.
 - [ ] Optionally, automate App Store submission through the App Store Connect API.
+- [ ] Before the first production release, list the third-party licences in the app. Ktor,
+      kotlinx and AndroidX are under Apache 2.0, which asks a distributed binary to carry
+      their licence and notices. AboutLibraries generates the list from Gradle, and its
+      output can feed both UIs.
 
 ## Later
 
@@ -127,6 +168,14 @@ settle.
   - Compose UI tests with Robolectric or Roborazzi on the JVM
   - then an emulator, on KVM-enabled runners
   - XCUITest on the Simulator
+- [ ] Linters in CI:
+  - Kotlin: detekt or ktlint. Check first that they support Kotlin 2.5, the way CodeQL didn't.
+  - Swift: `swift format lint`, which ships with Xcode.
+  - Then treat warnings as errors: `allWarningsAsErrors` for Kotlin, and `warningsAsErrors` for
+    Android lint once the template's launcher icons are replaced.
+- [ ] Optionally, SonarQube Cloud (free for public repositories with an open-source licence):
+      a dashboard, duplication and coverage trends, and a quality gate on pull requests. It pays
+      off once changes arrive as pull requests.
 - [ ] A link from the app to its build's attestation.
 - [ ] Add `java-kotlin` back to `codeql.yml` once CodeQL supports Kotlin 2.5.
 - [ ] Move CI to Xcode 27 once CodeQL supports Swift 6.4, or once Apple requires Xcode 27 for

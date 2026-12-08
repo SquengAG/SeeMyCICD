@@ -8,8 +8,9 @@ ways:
 - **[Just the pipeline](#b-just-the-github-directory)** for an app that already exists: copy
   `.github/` and adjust it.
 
-After those come [the differences a private repository makes](#if-the-repository-is-private) and
-[when to run jobs on your own or rented hardware](#self-hosted-and-third-party-runners).
+After those come [the differences a private repository makes](#if-the-repository-is-private),
+[when to run jobs on your own or rented hardware](#self-hosted-and-third-party-runners), and
+[what this project leaves out on purpose](#left-out-on-purpose).
 
 Prices, plans and store rules below are as of December 2026. They change, so recheck them.
 
@@ -30,6 +31,12 @@ A Compose Multiplatform app, which shares the UI as well, fits too. It only chan
 names.
 
 ## A. The whole project as a starting point
+
+### The licence
+
+The code is under the [MIT License](../LICENSE). Keep its copyright notice in your copy; you
+may add your own for your changes, and license your app as you like. Squeng AG's name and the
+store listings aren't part of it, which is one more reason to change the identifiers below.
 
 ### Identifiers
 
@@ -77,6 +84,10 @@ Start with the ones that become permanent once a store has seen them:
     export compliance answer. Declare `NO` only if your app uses no encryption beyond what's
     exempt, such as HTTPS through the operating system's own APIs. Otherwise answer Apple's
     questions properly.
+- **Swift 6 language mode** (`SWIFT_VERSION = 6.0`) checks for data races at compile time. Kotlin's
+  protocols carry no isolation information, so a Swift class that implements one and is used
+  from the main actor needs `@MainActor` and a `@preconcurrency` conformance (see
+  `AppTransactionProbe.swift` and [code.md](code.md#kotlin-and-swift)).
 - **The deployment target:** `IPHONEOS_DEPLOYMENT_TARGET` (18.2 here) decides which devices can
   install the app. It doesn't decide what CI builds with: since 28 April 2026, App Store uploads
   must be built with Xcode 26 or later.
@@ -90,7 +101,22 @@ repository (see below).
 
 ## B. Just the `.github/` directory
 
-Copy `.github/workflows/test.yml`, `.github/workflows/codeql.yml` and `.github/dependabot.yml`.
+Copy `.github/` and `SECURITY.md`:
+
+- `workflows/test.yml`: the two lanes and zizmor
+- `workflows/codeql.yml`: code scanning
+- `workflows/dependency-submission.yml`: the Gradle dependencies for the dependency graph
+- `workflows/scorecard.yml`: OpenSSF Scorecard
+- `dependabot.yml`: version updates
+- `SECURITY.md`: how to report a vulnerability. Rewrite it for your app (see below).
+
+**Choose the reporting channel by what's at stake.** This project accepts public issues for the
+apps, which have no accounts and no personal data. It asks for private reports only about the
+pipeline, whose signing keys and store access could ship a tampered app. An app with accounts,
+personal data or payments should take every security report privately. GitHub's private
+vulnerability reporting does that for public repositories; a private repository needs another
+channel, such as an email address that more than one person reads.
+
 The release and promotion workflows will join them in later stages ([TODO.md](../TODO.md)). Then
 adjust:
 
@@ -104,7 +130,8 @@ adjust:
 | all | The JDK, matching `gradle-daemon-jvm.properties` | `zulu` 21 |
 | `codeql.yml` | The languages. CodeQL analyses Kotlin only up to the version it supports (2.4.x in December 2026), and only as compiled for the JVM. | `actions`, `swift` |
 | `dependabot.yml` | Ecosystems: add `swift` for Swift packages, `bundler` if you use fastlane | `github-actions`, `gradle` |
-| `schedule` | Spread the cron minutes, so not every repository runs at 05:23 | `23 5 * * 1`, `41 5 * * 1` |
+| `schedule` | Spread the cron minutes, so not every repository runs at 05:23 | `23 5 * * 1`, `41 5 * * 1`, `59 5 * * 1` |
+| `README.md` | The Scorecard badge's owner and repository | `github.com/SquengAG/SeeMyCICD` |
 
 Keep the safeguards:
 
@@ -114,10 +141,18 @@ Keep the safeguards:
 - `persist-credentials: false` on every checkout, and `contents: read` unless a job needs more.
 - Concurrency groups that include the event name.
 - The zizmor job.
+- `scorecard.yml` as it is: Scorecard's API rejects published results from a workflow that has
+  `env`, write permissions at the top, `run` steps or actions outside a short list in its job.
+  The file's header lists the rules.
 
-Then the repository settings: the ruleset on the default branch, approval for fork pull request
-workflows, and turning CodeQL's default setup off (the GitHub section of
-[TODO.md](../TODO.md#stage-3-accounts-stores-and-settings-paul-by-hand) lists them).
+Then the repository settings:
+
+- security: the dependency graph, Dependabot alerts and security updates, private vulnerability
+  reporting, secret scanning and push protection
+  ([TODO.md, Stage 2b](../TODO.md#stage-2b-quality-and-security-basics))
+- the rulesets on the default branch and on release tags, approval for fork pull request
+  workflows, and CodeQL's default setup turned off
+  ([TODO.md, Stage 3](../TODO.md#stage-3-accounts-stores-and-settings-paul-by-hand))
 
 ## If the repository is private
 
@@ -128,6 +163,10 @@ workflows, and turning CodeQL's default setup off (the GitHub section of
 | Required reviewers on an environment (the gate before production) | All plans | Enterprise only |
 | CodeQL (`codeql.yml`) | Free | Needs a GitHub Code Security licence, sold for Team and Enterprise |
 | zizmor | Works | Works, in the mode used here (`advanced-security: false`) |
+| Dependency graph and Dependabot alerts (`dependency-submission.yml`) | Free. The graph is on by default | Free as well, once an admin turns the dependency graph on |
+| Secret scanning and push protection | Free | Need GitHub Secret Protection, sold for Team and Enterprise |
+| OpenSSF Scorecard (`scorecard.yml`) | Free. Publishes a score and a badge | Runs with more permissions (see the action's README), but set `publish_results: false`, or the score becomes public. Its upload to code scanning needs Code Security, like CodeQL's |
+| Private vulnerability reporting (`SECURITY.md`) | Free | Only for public repositories. Give another channel in `SECURITY.md`, e.g. an email address |
 | Artifact attestations | Supported. Recorded in Sigstore's public transparency log. | Recorded in GitHub's own Sigstore instance, which has no public transparency log. Check that your plan includes them: GitHub's docs don't say. |
 | Fork pull requests | Run the fork's version of a workflow: hence the approval setting | Only people with access can open them |
 | The app's *live pipeline* | Reads GitHub's API without signing in | GitHub's API answers 404 without a token. **Never ship a token in an app.** Either drop the feature, or put a small backend with a read-only token in between (which also gets around the 60-requests-an-hour limit). |
@@ -182,3 +221,27 @@ in December 2025, then postponed it. Recheck before you plan around it.
 
 Alternatives outside GitHub Actions exist too: Xcode Cloud (25 compute hours a month come with the
 developer membership, but it's Apple-only), Bitrise, and TeamCity Cloud.
+
+## Left out on purpose
+
+Commonly recommended, and considered for this project:
+
+- **SonarQube Cloud.** Free for public repositories with an open-source licence. It analyses Kotlin
+  and Swift, though its documentation doesn't mention Kotlin Multiplatform. On top of CodeQL and
+  the linters, it adds a dashboard, duplication and coverage trends, and a quality gate on pull
+  requests. That gate pays off once changes arrive as pull requests, which they don't here yet.
+  The price is an outside account and a token.
+- **Gradle dependency verification** (`gradle/verification-metadata.xml`, checksums or signatures
+  for every dependency). It is strong protection against a tampered artifact, but every Dependabot
+  update then needs its checksums regenerated before it can build. Worth it for a team that
+  ships often enough to automate that.
+- **Dependency Review** on pull requests, which blocks a pull request that adds a vulnerable
+  dependency. It needs pull requests too, and for Gradle a second, `workflow_run`-triggered
+  workflow to submit the graph from a fork's pull request.
+- **Linters** (detekt or ktlint, `swift format`) and warnings as errors. Planned under *Later* in
+  [TODO.md](../TODO.md).
+- **Swift packages in Dependabot** (`package-ecosystem: swift`). The iOS app here has none:
+  everything it depends on comes through Gradle. Add it as soon as an app uses Swift packages.
+
+What no tool updates: the pinned runner image and Xcode (`macos-26`, `Xcode_26.6.app`) and the JDK.
+Moving those on is a deliberate commit.

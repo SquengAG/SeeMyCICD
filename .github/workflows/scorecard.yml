@@ -1,0 +1,60 @@
+name: Scorecard
+
+# OpenSSF Scorecard rates the repository's supply-chain practices: pinned actions, token
+# permissions, branch protection, dangerous workflow patterns, code scanning, a security policy, a
+# licence and more. The findings go to code scanning (the Security tab), and the score to the
+# public badge in README.md.
+#
+# Keep this file as it is. Scorecard's API only accepts published results from a workflow that
+# keeps to its rules:
+# - no env or defaults, at the top or in the job
+# - no write permissions at the top, and id-token: write only in the Scorecard job
+# - the job runs on a GitHub-hosted Ubuntu runner, with no containers or services
+# - the job uses only actions/checkout, actions/upload-artifact, github/codeql-action/upload-sarif,
+#   ossf/scorecard-action and step-security/harden-runner: no run steps
+# See https://github.com/ossf/scorecard-action#workflow-restrictions
+
+on:
+  push:
+    branches: [ main ]
+  # Weekly as well, which keeps the Maintained check current.
+  schedule:
+    - cron: '59 5 * * 1'
+  # For the Branch-Protection check.
+  branch_protection_rule:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scorecard-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analysis:
+    name: Scorecard analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Scorecard only rates the default branch.
+    if: github.event.repository.default_branch == github.ref_name
+    permissions:
+      contents: read
+      security-events: write # to upload the results to code scanning
+      id-token: write # to publish the results, which the badge shows
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - name: Run the analysis
+      uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+      with:
+        results_file: results.sarif
+        results_format: sarif
+        publish_results: true
+        # Fail rather than warn if Scorecard's API rejects the results, e.g. because this workflow
+        # no longer keeps to its rules.
+        fail_on_publish_error: true
+    - name: Upload the results to code scanning
+      uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      with:
+        sarif_file: results.sarif
