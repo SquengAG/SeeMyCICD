@@ -1,0 +1,130 @@
+name: Test
+
+# Continuous integration: the two lanes of the pipeline, without signing or uploading anything.
+# - Linux: the shared Kotlin on the JVM, Android lint, and a debug APK.
+# - macOS: the shared Kotlin as Kotlin/Native on the iOS Simulator, and the Xcode app.
+# Plus a linter for the workflows themselves.
+
+on:
+  push:
+    branches: [ '**' ]
+  pull_request:
+    branches: [ main ]
+  # Weekly as well, so a change to the runner image or the toolchain shows up on a Monday rather
+  # than on whichever push comes next.
+  schedule:
+    - cron: '23 5 * * 1'
+  # Called by release.yml before anything is built for the stores, so a tag can only ship a
+  # commit that passes these jobs.
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  # The event is part of the group so that the Monday run and a push to main never cancel each
+  # other.
+  group: test-${{ github.event_name }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - name: Set up JDK 21
+      # Zulu 21 is what gradle/gradle-daemon-jvm.properties asks the Gradle daemon to run on. With
+      # any other JDK, Gradle would download a Zulu 21 first.
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: 'zulu'
+        java-version: '21'
+    - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+    - name: Test the shared code on the JVM
+      # The host tests include commonTest, so the shared logic is tested here once, on the JVM,
+      # and once more as Kotlin/Native in the iOS job.
+      run: ./gradlew :sharedLogic:testAndroidHostTest :sharedUI:testAndroidHostTest
+    - name: Lint
+      # Runs even when the tests fail, so one push reports both. Excludes cancellation, which
+      # this workflow does on purpose via cancel-in-progress.
+      if: success() || failure()
+      run: ./gradlew :androidApp:lintDebug
+    - name: Build the debug APK
+      if: success() || failure()
+      run: ./gradlew :androidApp:assembleDebug
+    - name: Keep the debug APK
+      # Installable by hand (it is signed with this runner's throwaway debug key, so uninstall
+      # any other build first). The app then shows which commit and run produced it.
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: SeeMyCICD-debug-apk
+        path: androidApp/build/outputs/apk/debug/*.apk
+        if-no-files-found: error
+        retention-days: 7
+
+  ios:
+    name: iOS (macOS)
+    # Pinned rather than macos-latest, so moving to another image is a commit rather than a
+    # surprise. macOS is needed for Kotlin/Native's Apple targets and for Xcode; it is free for
+    # public repositories.
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      # Pinned rather than the image's default Xcode, for the same reason. Every xcrun and
+      # xcodebuild in this job uses it, including the ones Kotlin/Native runs. App Store uploads
+      # need Xcode 26 or later since 28 April 2026.
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - name: Set up JDK 21
+      # Gradle builds the Kotlin framework, here and in the Xcode build phase below.
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: 'zulu'
+        java-version: '21'
+    - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+    - name: Cache Kotlin/Native
+      # setup-gradle caches Gradle's own directories, not ~/.konan, where Kotlin/Native keeps its
+      # compiler and its LLVM toolchain.
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.konan
+        key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+    - name: Test the shared code on the iOS Simulator
+      run: ./gradlew :sharedLogic:iosSimulatorArm64Test
+    - name: Build the app for the iOS Simulator
+      # Runs even when the tests fail, so one push reports both.
+      #
+      # Simulator rather than device: a device build has to be signed for Squeng AG's team, and
+      # this job has neither its certificates nor an account to fetch them with. A simulator
+      # build compiles the same Swift and links the same Kotlin framework, which the "Compile
+      # Kotlin Framework" build phase builds with Gradle.
+      #
+      # xcodebuild -version first, so the log says which Xcode ran.
+      if: success() || failure()
+      run: |
+        xcodebuild -version
+        xcodebuild build -project iosApp/iosApp.xcodeproj -scheme iosApp \
+          -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
+
+  zizmor:
+    name: Workflow linter (zizmor)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - name: Lint the workflows
+      # Fails this job on findings and annotates them, rather than uploading them to code
+      # scanning, where nothing would fail.
+      uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+      with:
+        advanced-security: false
+        annotations: true

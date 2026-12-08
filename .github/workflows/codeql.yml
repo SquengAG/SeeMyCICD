@@ -1,0 +1,76 @@
+name: CodeQL
+
+# Advanced setup rather than CodeQL's default setup, so the Swift is built the way test.yml builds
+# it. Default setup and this workflow cannot both upload, so default setup stays off in the
+# repository settings.
+#
+# Kotlin is left out for now. CodeQL's Kotlin extractor supports Kotlin 1.8.0 to 2.4.x, and this
+# project is on 2.5.0. Once CodeQL catches up, add a java-kotlin entry with build-mode manual,
+# compiling the Android sources without a Gradle cache and without daemons, the way
+# Deposplit's Android/.github/workflows/codeql.yml does. Even then, CodeQL analyses Kotlin only as
+# it compiles for the JVM: the iosMain sources, which compile to native code only, would stay out.
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  # Weekly as well, so a new CodeQL query reaches code that has not changed.
+  schedule:
+    - cron: '41 5 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.event_name }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      security-events: write # to upload the results to code scanning
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - language: actions
+          build-mode: none
+          runner: ubuntu-latest
+        - language: swift
+          build-mode: manual
+          runner: macos-26 # the image test.yml is pinned to; CodeQL analyses Swift only on macOS
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - name: Set up JDK 21
+      # The Xcode build phase builds the Kotlin framework with Gradle.
+      if: matrix.build-mode == 'manual'
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: 'zulu'
+        java-version: '21'
+    - name: Initialize CodeQL
+      uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      with:
+        languages: ${{ matrix.language }}
+        build-mode: ${{ matrix.build-mode }}
+    - name: Build the app for the iOS Simulator
+      # CodeQL sees only the Swift that is compiled while it watches this step. The command is
+      # test.yml's, with test.yml's Xcode: CodeQL supports Swift up to 6.3, which is Xcode 26's.
+      if: matrix.build-mode == 'manual'
+      env:
+        DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      run: |
+        xcodebuild -version
+        xcodebuild build -project iosApp/iosApp.xcodeproj -scheme iosApp \
+          -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
+    - name: Perform CodeQL analysis
+      uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      with:
+        category: '/language:${{ matrix.language }}'
