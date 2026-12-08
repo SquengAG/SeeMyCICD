@@ -7,9 +7,16 @@ A Kotlin Multiplatform app for Android and iOS that exists to demonstrate, and t
 **CI/CD for Kotlin Multiplatform apps**: from this GitHub repository to Google Play and the
 App Store. It is published free of charge, in Switzerland only.
 
-The app itself is to become a *build passport*: it will show which commit, which workflow run
-and which toolchain produced the very binary it runs from, how it got onto the device, and what
-the pipeline has done since.
+The app itself is a *build passport*. It shows:
+
+- **This build:** which commit, which workflow run, which runner image and which toolchain
+  produced the very binary it runs from
+- **How it got here:** a development machine, a file installed by hand, Google Play, TestFlight
+  or the App Store
+- **Live pipeline:** the repository's newest workflow runs, read from GitHub's API, with the run
+  that built this binary highlighted, and whether a newer release build has been uploaded
+
+Every stage of the pipeline changes what it shows.
 
 ## Project layout
 
@@ -44,9 +51,11 @@ flowchart TD
 | Continuous integration: [`test.yml`](.github/workflows/test.yml) | every push, pull request to `main`, Mondays | ✅ |
 | Code scanning: [`codeql.yml`](.github/workflows/codeql.yml), GitHub Actions and Swift | push and pull request to `main`, Mondays | ✅ |
 | Dependency updates: [`dependabot.yml`](.github/dependabot.yml), actions and Gradle | weekly, after a 7-day cooldown | ✅ |
-| The build passport app | | planned |
+| The build passport app (see [Architecture](#architecture)) | | ✅ |
 | Release to Play's internal track and to TestFlight: `release.yml` | tag `v*` | planned |
 | Promotion to production: `promote.yml` | manual, behind an approval | planned |
+
+The planned stages, and what has to be set up by hand for them, are in [TODO.md](TODO.md).
 
 ### Continuous integration
 
@@ -71,10 +80,52 @@ Self-hosted runners would add nothing here. In a public repository, GitHub-hoste
 free, macOS included. A self-hosted runner on a public repository would also run the code of
 any fork's pull request.
 
+## Architecture
+
+The shared logic follows the Ports & Adapters pattern. The hexagon lives in `sharedLogic`'s
+`commonMain`, kept apart by package (a convention rather than a separate Gradle subproject):
+
+| Package (under `com.squeng.seemycicd`) | What | May depend on |
+|---|---|---|
+| `domain` | The model, the driven ports (`PlatformFacts`, `InstallSourceLookup`, `PipelineFeed`) and the driving port `SeeMyCicd` | Kotlin's standard library only |
+| `presentation` | `PassportPresenter`: the texts both UIs show, so they say the same | `domain` |
+| `adapters.github` | `GitHubPipelineFeed`: GitHub's REST API, with Ktor | `domain`, Ktor, kotlinx.serialization |
+| `adapters.build` | The CI facts generated at build time (below) | `domain` |
+| `adapters.platform` (androidMain, iosMain) | Version, toolchain and install source, from each platform | `domain`, platform APIs |
+| `AndroidComposition`, `IosComposition` | The composition roots, which wire the adapters to the domain | everything |
+
+One adapter is half Swift: StoreKit 2's `AppTransaction`, which tells TestFlight from the App
+Store, has no Objective-C API, so Kotlin/Native can't call it. Kotlin declares
+`StoreEnvironmentProbe`, and [`AppTransactionProbe.swift`](iosApp/iosApp/AppTransactionProbe.swift)
+implements it.
+
+**How the app knows which run built it:** `sharedLogic`'s `generateCiBuildInfo` task turns
+GitHub Actions' default variables (`GITHUB_SHA`, `GITHUB_RUN_ID`, `ImageOS` and so on) into
+constants in generated Kotlin. They are declared as task inputs, so the configuration cache and
+the build cache stay correct. On Android, Gradle runs in the job itself. On iOS, `xcodebuild`
+passes the job's environment to the Gradle build phase. Outside GitHub Actions the constants are
+empty, and the app says it is a local build.
+
+More detail on the design and the implementation, the Kotlin–Swift interop included:
+[docs/code.md](docs/code.md).
+
+## Reusing it
+
+[docs/adopting.md](docs/adopting.md) explains how to start a new KMP app from this project, or to
+take only its `.github/` directory into an existing one. It covers what to change in Android
+Studio and Xcode, what changes if the repository is private, and when self-hosted or third-party
+runners make sense.
+
+Working on this repository with Claude Code? [CLAUDE.md](CLAUDE.md) has the conventions and the
+pitfalls.
+
 ## Running it locally
 
 - Android app: `./gradlew :androidApp:assembleDebug`, or the run configuration in Android Studio.
-- iOS app: open [`iosApp`](./iosApp) in Xcode and run the `iosApp` scheme.
+  To see what a CI build looks like, install the debug APK from a run of
+  [`test.yml`](.github/workflows/test.yml) instead.
+- iOS app: open [`iosApp`](./iosApp) in Xcode and run the `iosApp` scheme, or the `iosApp` run
+  configuration in Android Studio.
 - What CI's Linux lane runs:
 
   ```shell

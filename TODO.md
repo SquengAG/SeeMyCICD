@@ -1,0 +1,135 @@
+# TODO
+
+The plan, stage by stage, as agreed on 8 December 2026. Each stage ends with its changes staged
+for review. The next one starts once the previous one is committed, pushed and green.
+
+Store and account rules change, so recheck them before acting on them.
+
+## ✅ Stage 1: continuous integration
+
+`test.yml` (Linux and macOS lanes, zizmor), `codeql.yml` (GitHub Actions and Swift),
+`dependabot.yml`, the shared Xcode scheme, and the Squeng AG team and bundle ID.
+
+## ✅ Stage 2: the build passport app
+
+See [docs/code.md](docs/code.md).
+
+## Stage 3: accounts, stores and settings (Paul, by hand)
+
+These can run alongside the other stages. Setting up the Play account has waiting times, so it
+should start first. The secret and variable names below are proposals that Stages 4 and 5 will
+settle.
+
+**Apple** (Squeng AG, team `2R4VM7C354`):
+
+- [ ] Register the explicit App ID `com.squeng.seemycicd`.
+- [ ] Create the App Store Connect record: name, primary language, bundle ID and SKU.
+- [ ] Pricing: free. Availability: **Switzerland only**.
+- [ ] Provide a privacy policy URL (a page on squeng.com).
+- [ ] Answer App Privacy: probably "Data Not Collected", since the app only calls
+      `api.github.com` from the device and Squeng AG collects nothing. Recheck before
+      submitting.
+- [ ] Fill in the age rating questionnaire.
+- [ ] Create an App Store Connect API key under *Users and Access* → *Integrations*. It needs
+      Admin, or App Manager with access to cloud-managed distribution certificates. Write down
+      the key ID and issuer ID, and keep the `.p8`, which can only be downloaded once.
+- [ ] Create a TestFlight internal testing group with automatic distribution.
+
+**Google Play:**
+
+- [ ] Set up the developer account. Preferably use Squeng AG's organization account: personal
+      accounts created after 13 November 2023 must first run a closed test with at least 12
+      testers for 14 days before they get production access. Then complete developer
+      verification.
+- [ ] Create the app `com.squeng.seemycicd` (a package name is permanent): free, countries
+      **Switzerland only**.
+- [ ] Complete *App content*: privacy policy, data safety, content rating, target audience, no
+      ads.
+- [ ] Keep Play App Signing on (the default).
+- [ ] Generate an upload keystore locally with `keytool -genkeypair`, and keep it out of git.
+- [ ] In Google Cloud:
+  - Enable the Google Play Android Developer API.
+  - Create two service accounts, one for the testing tracks and one for production.
+  - Create a Workload Identity Federation pool with a GitHub provider, restricted to
+    `SquengAG/SeeMyCICD` and to the matching environment.
+  - Invite both service accounts in Play Console, with permissions for this app only.
+
+**Assets:**
+
+- [ ] The iOS app icon (1024 × 1024). `AppIcon.appiconset` has no image yet, and an upload fails
+      validation without one.
+- [ ] An Android adaptive icon with a monochrome layer (lint warns about the template's), Play's
+      512 × 512 icon, and its 1024 × 500 feature graphic.
+- [ ] Screenshots for both stores.
+
+**GitHub settings:**
+
+- [ ] Environment `testing`: deployments from tags `v*` only.
+  - Secrets: `ANDROID_UPLOAD_KEYSTORE_BASE64`, `ANDROID_UPLOAD_KEYSTORE_PASSWORD`,
+    `ANDROID_UPLOAD_KEY_ALIAS`, `ANDROID_UPLOAD_KEY_PASSWORD`, `ASC_KEY_ID`, `ASC_ISSUER_ID`,
+    `ASC_KEY_P8_BASE64`.
+  - Variables: `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`.
+- [ ] Environment `production`: Paul as required reviewer, deployments from tags `v*` only, and
+      the production service account's variables.
+- [ ] A ruleset on `main` that blocks force pushes and deletion.
+- [ ] A ruleset on tags `v*`: only admins may create them; updating and deleting are blocked.
+- [ ] *Actions* → *General* → *Fork pull request workflows*: require approval for all external
+      contributors.
+- [ ] Keep CodeQL's default setup off, because `codeql.yml` is the advanced setup.
+
+## Stage 4: the Android release lane (Claude)
+
+- [ ] `androidApp/build.gradle.kts`:
+  - `versionName` and `versionCode` from `-Pseemycicd.versionName` and `-Pseemycicd.buildNumber`
+  - a release `signingConfig` that exists only when the upload key's variables are set
+- [ ] Gradle Play Publisher (`com.github.triplet.play`, 4.1.2 in December 2026). Check that it
+      works with AGP 9.5, and that it accepts Application Default Credentials, i.e. Workload
+      Identity Federation. Fallback: a service account's JSON key as a `testing` secret.
+- [ ] `release.yml`, on tags `v*`:
+  - It calls `test.yml` first.
+  - A guard checks that the tag's commit is on `main`.
+  - Then an `android` job in environment `testing`, with caches off: `bundleRelease`, upload to
+    the internal track, `actions/attest-build-provenance` on the AAB, and the AAB kept as an
+    artifact.
+- [ ] Play's API can't upload an app's very first bundle. Upload the AAB from the first run's
+      artifact by hand, so even the first upload is a CI build.
+- [ ] Check:
+  - A build installed from the internal track shows its build number, commit and Release run,
+    and "Google Play".
+  - `gh attestation verify` accepts the AAB.
+
+## Stage 5: the iOS release lane (Claude)
+
+- [ ] An `ios` job in `release.yml`, on `macos-26` with Xcode 26.6:
+  - `xcodebuild archive`, overriding `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`, with
+    `-allowProvisioningUpdates` and the API key
+  - then `-exportArchive` with `iosApp/ExportOptions.plist`: `app-store-connect`, automatic
+    signing, team `2R4VM7C354`
+- [ ] Attest the IPA, then upload it: `xcrun altool --upload-app` with the API key, or App Store
+      Connect's build upload API if altool is gone.
+- [ ] Prove on the first run that cloud-managed signing works without a development certificate
+      on the runner. Fallback: manual signing with a distribution `.p12` and an App Store
+      provisioning profile in a temporary keychain.
+- [ ] Check: the TestFlight build shows "TestFlight" and the same build number as Android's.
+
+## Stage 6: promotion (Claude, then Paul)
+
+- [ ] `promote.yml`: `workflow_dispatch`, in environment `production`. It promotes the build from
+      Play's internal track to production as a staged rollout (Gradle Play Publisher's
+      `promoteReleaseArtifact`), and a second run completes the rollout.
+- [ ] Submit to the App Store by hand the first time: metadata, screenshots, review notes, and a
+      phased release.
+- [ ] Optionally, automate App Store submission through the App Store Connect API.
+
+## Later
+
+- [ ] UI tests:
+  - Compose UI tests with Robolectric or Roborazzi on the JVM
+  - then an emulator, on KVM-enabled runners
+  - XCUITest on the Simulator
+- [ ] A link from the app to its build's attestation.
+- [ ] Add `java-kotlin` back to `codeql.yml` once CodeQL supports Kotlin 2.5.
+- [ ] Move CI to Xcode 27 once CodeQL supports Swift 6.4, or once Apple requires Xcode 27 for
+      uploads (expected in spring 2027).
+- [ ] Optionally, rebuild `:sharedUI` with plain Jetpack Compose. It applies the Compose
+      Multiplatform plugin for an Android-only target. That's scaffolding, so Paul's call.

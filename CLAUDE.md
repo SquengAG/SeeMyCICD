@@ -1,0 +1,94 @@
+# CLAUDE.md
+
+What a new session, Claude's or anyone else's, needs before working in this repository. Start
+with [README.md](README.md). This file adds the working agreements and the things learnt the hard
+way.
+
+- What comes next: [TODO.md](TODO.md)
+- How the app is built: [docs/code.md](docs/code.md)
+- How to reuse the project or its workflows: [docs/adopting.md](docs/adopting.md)
+
+## What this is
+
+- A Kotlin Multiplatform app for Android and iOS that exists to demonstrate and teach CI/CD from
+  GitHub to Google Play and the App Store. The pipeline is the product; the app makes each stage
+  of it visible.
+- It is published by Squeng AG, free of charge, **in Switzerland only**, which keeps the EU's
+  Digital Services Act and similar rules out of scope.
+- The logic is shared and the UIs are native: Compose on Android (`sharedUI`, Android only) and
+  SwiftUI on iOS (`iosApp`). It is not a Compose Multiplatform app on iOS.
+- The repository is public. Standard GitHub-hosted runners are therefore free, macOS included,
+  and the app reads the pipeline from GitHub's API without signing in.
+
+## Working agreements
+
+- **Stage, then stop.** Paul reviews every change before it's committed. Don't commit or push
+  unless he asks for exactly that.
+- **Paul scaffolds Gradle subprojects himself.** Don't add, remove or rename modules.
+- **Ports & Adapters.** The hexagon is the `domain` package in `sharedLogic/src/commonMain`, and
+  it depends on Kotlin's standard library only. Frameworks such as Ktor go into `adapters`. The
+  boundary is a package convention that nothing enforces, so keep to it. See
+  [docs/code.md](docs/code.md).
+- **Workflows:**
+  - Pin every action to a commit SHA, with the tag in a comment: `uses: owner/repo@<sha> # vX.Y.Z`.
+    Resolve the tag to the commit it points at, not to the tag object:
+    `git ls-remote https://github.com/owner/repo.git 'refs/tags/vX.Y.Z^{}'` (an annotated tag
+    lists two SHAs, and the `^{}` one is the commit).
+  - Every checkout sets `persist-credentials: false`. Permissions are `contents: read` unless a
+    job needs more.
+  - Before staging a workflow change, run zizmor:
+    `python3 -m venv <scratch>/zizmor && <scratch>/zizmor/bin/pip install zizmor`, then
+    `<scratch>/zizmor/bin/zizmor --offline --persona=pedantic .github/`. CI runs it too.
+- **Accounts and store settings are Paul's clicks.** That covers App Store Connect, Play Console,
+  Google Cloud and the GitHub repository settings. Write down what to click (TODO.md); don't look
+  for workarounds.
+- Line endings are LF.
+
+## Checking a change
+
+What CI runs, locally:
+
+```shell
+# Linux lane
+./gradlew :sharedLogic:testAndroidHostTest :sharedUI:testAndroidHostTest :androidApp:lintDebug :androidApp:assembleDebug
+# macOS lane
+./gradlew :sharedLogic:iosSimulatorArm64Test
+xcodebuild build -project iosApp/iosApp.xcodeproj -scheme iosApp \
+  -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
+```
+
+To see the app, install the Simulator build with `xcrun simctl install`, or the debug APK with
+`adb install -r`. To see what a CI build shows without CI, set some `GITHUB_*` variables (e.g.
+`GITHUB_SHA`, `GITHUB_RUN_ID`, `GITHUB_REPOSITORY`) for `./gradlew` or `xcodebuild`.
+
+## Learnt the hard way
+
+- **Android Studio can overwrite `iosApp/iosApp.xcodeproj/project.pbxproj`.** On 2026-12-08, its
+  iOS support wrote back a copy it had read earlier, which undid `TARGETED_DEVICE_FAMILY = 1`
+  and `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO`. After the iOS app has run from
+  Android Studio, check `git diff` on that file before staging, and restore it only once Android
+  Studio has closed the project.
+- **"No such module 'SharedLogic'" from SourceKit is a false alarm.** The framework only exists
+  once Gradle has built it during the Xcode build, and `xcodebuild` succeeds.
+- **CodeQL doesn't support Kotlin 2.5 yet.** In December 2026 it handled Kotlin 1.8.0 to 2.4.x,
+  so `codeql.yml` analyses GitHub Actions and Swift only. Its header says how to add Kotlin back.
+- **CI pins `macos-26` with Xcode 26.6** (through `DEVELOPER_DIR`), because CodeQL's Swift
+  support ends at Swift 6.3. Paul works locally with Xcode 27. When moving CI on, change
+  `test.yml` and `codeql.yml` together.
+- **Kotlin called from Swift must not throw.** Swift only receives `CancellationException` from a
+  suspend function; any other exception crashes the app. That's why `SeeMyCicd.pipeline()`
+  returns a sealed `PipelineOverview` instead of throwing. Swift calls the suspend functions on the
+  main thread (SwiftUI's `.task` and `.refreshable` already do).
+- **GitHub's API allows 60 unauthenticated requests an hour per IP address.** That count is
+  shared with everything else on the same address, `curl` during development included. A refresh
+  in the app costs two.
+- **`release.yml` doesn't exist before Stage 4.** The API's 404 for it is treated as "no release
+  yet", not as an error.
+- **Never rename `release.yml`.** Its `run_number` is the build number on both platforms, and a
+  renamed workflow starts counting from 1 again.
+- **A network that intercepts HTTPS breaks the live pipeline.** A captive portal, for example,
+  answers with the wrong certificate. The app then shows the certificate error in the section's
+  note. That isn't a bug.
+- **Gradle 9.6 deprecated `by tasks.registering`.** Use `tasks.register<Type>("name") { }`.
+- **`gradle/gradle-daemon-jvm.properties` asks for Azul Zulu 21**, so the workflows install
+  `zulu` 21. Any other JDK makes Gradle download Zulu first.
