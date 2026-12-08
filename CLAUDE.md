@@ -63,6 +63,15 @@ To see the app, install the Simulator build with `xcrun simctl install`, or the 
 
 ## Learnt the hard way
 
+- **`.gitignore` used to ignore source packages called `build`.** Its `**/build/` is meant for
+  Gradle's output, but the template's exception, `!src/**/build/`, only matched a `src/` at the
+  repository's root. So the package `adapters.build` silently stayed out of commit `60dfe71`,
+  and CI failed with "Unresolved reference 'build'" while local builds passed. The exception is
+  now `!**/src/**/build/`. After adding files, check that
+  `git ls-files --others --ignored --exclude-standard | grep /src/` prints nothing.
+- **A job "cancelled" after about 15 minutes with "The job was not acquired by Runner of type
+  hosted" means GitHub had no runner to spare,** usually macOS arm64 ones. Re-run the failed
+  jobs later. The workflow doesn't need changing.
 - **Android Studio can overwrite `iosApp/iosApp.xcodeproj/project.pbxproj`.** On 2026-12-08, its
   iOS support wrote back a copy it had read earlier, which undid `TARGETED_DEVICE_FAMILY = 1`
   and `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO`. After the iOS app has run from
