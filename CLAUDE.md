@@ -24,6 +24,8 @@ way.
 
 - **Stage, then stop.** Paul reviews every change before it's committed. Don't commit or push
   unless he asks for exactly that.
+- **A ruleset protects `main`:** no deletion and no force pushes, admins included. Never rewrite
+  its history; a mistake gets a new commit.
 - **Paul scaffolds Gradle subprojects himself.** Don't add, remove or rename modules.
 - **Ports & Adapters.** The hexagon is the `domain` package in `sharedLogic/src/commonMain`, and
   it depends on Kotlin's standard library only. Frameworks such as Ktor go into `adapters`. The

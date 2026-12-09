@@ -48,9 +48,12 @@ Paul, by hand:
       the repository watched for security alerts, so that reports and alerts reach Paul
 - [x] Code scanning: CodeQL in advanced setup (default setup off)
 
-- [ ] After the first Scorecard run, look through its findings in the Security tab. Some will stay
-      low on purpose: Code-Review and Branch-Protection, as long as changes go straight to `main`
-      without pull requests, and Fuzzing.
+- [x] Review Scorecard's first findings (6.3 on 9 December 2026). Claude added an explicit Gradle
+      wrapper validation step and a 28-day acknowledgement in `SECURITY.md`. Which low scores
+      stay low, and why: [docs/adopting.md](docs/adopting.md#reading-scorecards-score).
+- [x] A ruleset on `main` that blocks deletion and force pushes, with an empty bypass list
+      (moved up from Stage 3, for Scorecard's Branch-Protection check). See
+      [docs/adopting.md](docs/adopting.md#a-ruleset-on-main).
 
 ## Stage 3: accounts, stores and settings (Paul, by hand)
 
@@ -110,7 +113,6 @@ settle.
   - Variables: `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`.
 - [ ] Environment `production`: Paul as required reviewer, deployments from tags `v*` only, and
       the production service account's variables.
-- [ ] A ruleset on `main` that blocks force pushes and deletion.
 - [ ] A ruleset on tags `v*`: only admins may create them; updating and deleting are blocked.
 - [ ] *Actions* → *General* → *Fork pull request workflows*: require approval for all external
       contributors.
@@ -186,6 +188,8 @@ settle.
   - Swift: `swift format lint`, which ships with Xcode.
   - Then treat warnings as errors: `allWarningsAsErrors` for Kotlin, and `warningsAsErrors` for
     Android lint once the template's launcher icons are replaced.
+- [ ] Optionally, the OpenSSF Best Practices badge: a self-assessment at bestpractices.dev, which
+      Scorecard's CII-Best-Practices check looks for.
 - [ ] Optionally, SonarQube Cloud (free for public repositories with an open-source licence):
       a dashboard, duplication and coverage trends, and a quality gate on pull requests. It pays
       off once changes arrive as pull requests.

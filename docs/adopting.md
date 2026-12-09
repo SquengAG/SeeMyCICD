@@ -9,6 +9,7 @@ ways:
   `.github/` and adjust it.
 
 After those come [the security settings](#security-settings),
+[how to read Scorecard's score](#reading-scorecards-score),
 [the differences a private repository makes](#if-the-repository-is-private),
 [when to run jobs on your own or rented hardware](#self-hosted-and-third-party-runners), and
 [what this project leaves out on purpose](#left-out-on-purpose).
@@ -152,8 +153,7 @@ Keep the safeguards:
 Then the repository settings:
 
 - the security settings, described in the [next section](#security-settings)
-- the rulesets on the default branch and on release tags, approval for fork pull request
-  workflows, and CodeQL's default setup turned off
+- the ruleset on the release tags, and approval for fork pull request workflows
   ([TODO.md, Stage 3](../TODO.md#stage-3-accounts-stores-and-settings-paul-by-hand))
 
 ## Security settings
@@ -238,18 +238,66 @@ and they find private keys, connection strings and passwords that belong to no p
 Push protection only recognises secrets in known formats. A keystore is a binary file it can't
 read, which is why `.gitignore` excludes signing material by file type as well.
 
+### A ruleset on `main`
+
+On another page: *Settings* → *Rules* → *Rulesets* → *New ruleset* → *New branch ruleset*.
+
+| Setting | Here | Why |
+|---|---|---|
+| Enforcement status | Active | |
+| Bypass list | Empty | So the rules apply to admins as well |
+| Target branches | The default branch | |
+| Restrict deletions, Block force pushes | On | `main` can't be deleted, and its history can't be rewritten. That keeps every commit a release was built from |
+| Everything else | Off | Requiring pull requests, approvals or passing status checks would block a single maintainer's direct pushes. Worth it as soon as a second person reviews |
+
+A ruleset rather than classic branch protection: Scorecard can read rulesets with the workflow's
+default token, but classic branch protection only with a personal access token.
+
+## Reading Scorecard's score
+
+`scorecard.yml` publishes the score that the README's badge shows; the details are on
+[scorecard.dev](https://scorecard.dev/viewer/?uri=github.com/SquengAG/SeeMyCICD). On 9 December
+2026, it was 6.3 out of 10. Some checks are low for reasons a small project can't, or needn't,
+change:
+
+| Check | Score | Why |
+|---|---|---|
+| Code-Review | 0 | It counts changes approved in a pull request by someone other than their author. One maintainer can't approve their own |
+| Contributors | 3 | It counts the organizations that contribute. Here, there's one |
+| Maintained | 0 | The repository is less than 90 days old. That passes with time, given activity |
+| Branch-Protection | 0, then the first tier | The ruleset on `main` (above) reaches the first tier. The higher ones need pull requests with approving reviews |
+| Fuzzing | 0 | The apps' only untrusted input is GitHub's JSON, which kotlinx.serialization parses. Fuzzing that isn't worth an integration |
+| CII-Best-Practices | 0 | The OpenSSF Best Practices badge is a self-assessment at [bestpractices.dev](https://www.bestpractices.dev). Optional |
+| CI-Tests, Packaging, Signed-Releases | −1 (not counted) | Not measurable here: no pull requests, no packages, no GitHub releases |
+
+Two checks needed a small change to reach 10:
+
+- **Binary-Artifacts** flags `gradle/wrapper/gradle-wrapper.jar` unless a workflow runs
+  `gradle/actions/wrapper-validation`. `setup-gradle` validates the wrapper as well, but
+  Scorecard only recognises the explicit step, so `test.yml` has one.
+- **Security-Policy** looks for words about vulnerabilities, disclosure and timelines in
+  `SECURITY.md`, so it promises an acknowledgement within 28 days.
+
+Two more remarks:
+
+- **Vulnerabilities** can show 0 while Dependabot shows alerts. Scorecard looks at the declared
+  dependencies; the dependency graph includes the indirect ones, build tools included.
+- **Token-Permissions** warns about `contents: write` in `dependency-submission.yml`. The
+  dependency submission API requires it, and the score stays 10.
+
 ## If the repository is private
 
 | Concern | Public repository | Private repository |
 |---|---|---|
 | GitHub-hosted runners | Standard runners are free, macOS included | Charged against a monthly allowance ($12 on Free, $18 on Pro and Team). Linux 2-core costs $0.006 a minute and macOS $0.062, about ten times as much. |
 | Environments with secrets and tag rules | All plans | Pro, Team or Enterprise |
+| Rulesets (the one on `main`, and the one on release tags) | All plans | Pro, Team or Enterprise |
 | Required reviewers on an environment (the gate before production) | All plans | Enterprise only |
 | CodeQL (`codeql.yml`) | Free | Needs a GitHub Code Security licence, sold for Team and Enterprise |
 | zizmor | Works | Works, in the mode used here (`advanced-security: false`) |
 | Dependency graph and Dependabot alerts (`dependency-submission.yml`) | Free, once the dependency graph is on. It can be off even in a public repository, and the submission fails until it's on | Free as well, with the same switch |
 | Secret scanning and push protection | Free | Need GitHub Secret Protection, sold for Team and Enterprise |
-| OpenSSF Scorecard (`scorecard.yml`) | Free. Publishes a score and a badge | Runs with more permissions (see the action's README), but set `publish_results: false`, or the score becomes public. Its upload to code scanning needs Code Security, like CodeQL's |
+| OpenSSF Scorecard (`scorecard.yml`) | Free. Publishes a score and a badge | The action needs GitHub Advanced Security (Code Security), since it reports to code scanning. Its example for private repositories (`examples/scorecard-private.yml`) needs more read permissions and publishes nothing, so there's no badge. Without the licence, run Scorecard's command-line tool, locally or on a schedule, with a token that can read the repository |
 | Private vulnerability reporting (`SECURITY.md`) | Free | Only for public repositories. Give another channel in `SECURITY.md`, e.g. an email address |
 | Artifact attestations | Supported. Recorded in Sigstore's public transparency log. | Recorded in GitHub's own Sigstore instance, which has no public transparency log. Check that your plan includes them: GitHub's docs don't say. |
 | Fork pull requests | Run the fork's version of a workflow: hence the approval setting | Only people with access can open them |

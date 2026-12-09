@@ -25,6 +25,10 @@ Report it through GitHub instead: the repository's *Security* tab → *Report a 
 the maintainers at Squeng AG see the report, and the discussion stays private until a fix is
 out. If you're not sure which kind you've found, report it privately.
 
+We acknowledge a private report within 28 days. Once a fix is out, we agree with you on when and
+how the vulnerability is disclosed, and we credit you in the security advisory unless you'd
+rather we didn't.
+
 What helps us most:
 
 - what is affected
