@@ -257,26 +257,32 @@ default token, but classic branch protection only with a personal access token.
 
 `scorecard.yml` publishes the score that the README's badge shows; the details are on
 [scorecard.dev](https://scorecard.dev/viewer/?uri=github.com/SquengAG/SeeMyCICD). On 9 December
-2026, it was 6.3 out of 10. Some checks are low for reasons a small project can't, or needn't,
-change:
+2026, it was 6.3 out of 10 at first, and 6.6 after the changes below. Some checks are low for
+reasons a small project can't, or needn't, change:
 
 | Check | Score | Why |
 |---|---|---|
 | Code-Review | 0 | It counts changes approved in a pull request by someone other than their author. One maintainer can't approve their own |
 | Contributors | 3 | It counts the organizations that contribute. Here, there's one |
 | Maintained | 0 | The repository is less than 90 days old. That passes with time, given activity |
-| Branch-Protection | 0, then the first tier | The ruleset on `main` (above) reaches the first tier. The higher ones need pull requests with approving reviews |
+| Branch-Protection | 3 | The ruleset on `main` (above) reaches the first tier: no deletion and no force pushes, admins included. The higher tiers need pull requests with approving reviews |
 | Fuzzing | 0 | The apps' only untrusted input is GitHub's JSON, which kotlinx.serialization parses. Fuzzing that isn't worth an integration |
 | CII-Best-Practices | 0 | The OpenSSF Best Practices badge is a self-assessment at [bestpractices.dev](https://www.bestpractices.dev). Optional |
 | CI-Tests, Packaging, Signed-Releases | −1 (not counted) | Not measurable here: no pull requests, no packages, no GitHub releases |
 
-Two checks needed a small change to reach 10:
+Two checks needed a small change:
 
 - **Binary-Artifacts** flags `gradle/wrapper/gradle-wrapper.jar` unless a workflow runs
-  `gradle/actions/wrapper-validation`. `setup-gradle` validates the wrapper as well, but
-  Scorecard only recognises the explicit step, so `test.yml` has one.
+  `gradle/actions/wrapper-validation` and that workflow has passed on the latest commit.
+  `setup-gradle` validates the wrapper as well, but Scorecard only recognises the explicit
+  step, so `test.yml` has one. After a push, though, Scorecard finishes before Test does, finds
+  no passed run and scores 9. A run that starts once Test has passed, like the weekly one on
+  Mondays, scores 10, which adds 0.1 to the total. Scoring 10 every time isn't worth what it
+  would take: without the `push` trigger, the score would only update once a week, and
+  starting Scorecard when Test finishes (`workflow_run`) uses a trigger that zizmor flags as
+  dangerous.
 - **Security-Policy** looks for words about vulnerabilities, disclosure and timelines in
-  `SECURITY.md`, so it promises an acknowledgement within 28 days.
+  `SECURITY.md`, so it promises an acknowledgement within 28 days. That scores 10.
 
 Two more remarks:
 
