@@ -41,6 +41,8 @@ jobs:
         java-version: '21'
     - name: Resolve and submit the dependencies
       # Resolves every configuration of every project, without building or testing anything, and
-      # submits the result. Test dependencies are included; GitHub marks them as development
-      # dependencies.
+      # submits the result. Test dependencies are included, and no dependency gets a scope
+      # (runtime or development), so GitHub treats every alert as if it affected the apps. That
+      # errs on the safe side. Scopes would take DEPENDENCY_GRAPH_RUNTIME_* variables with
+      # patterns for Kotlin Multiplatform's configuration names (TODO.md, Later).
       uses: gradle/actions/dependency-submission@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1

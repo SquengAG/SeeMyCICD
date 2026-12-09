@@ -17,3 +17,10 @@ captures
 !*.xcworkspace/contents.xcworkspacedata
 **/xcshareddata/WorkspaceSettings.xcsettings
 node_modules/
+# Signing material, which belongs in the CI environments' secrets and never in git: the Android
+# upload keystore, the App Store Connect API key, certificates and provisioning profiles.
+*.jks
+*.keystore
+*.p8
+*.p12
+*.mobileprovision

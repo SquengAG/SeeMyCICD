@@ -32,11 +32,22 @@ Done by Claude:
 Paul, by hand:
 
 - [x] Choose a licence: MIT. Claude added `LICENSE` and a README section.
-- [ ] *Settings* → *Security and quality* (or *Code security*):
-  - Dependency graph on (the default for public repositories)
-  - Dependabot alerts and Dependabot security updates on
-  - Private vulnerability reporting on, since `SECURITY.md` points to it for the pipeline
-  - Secret scanning and push protection on, if they aren't already
+
+*Settings* → *Security and quality* → *Advanced Security*, walked through on 9 December 2026.
+[docs/adopting.md](docs/adopting.md#security-settings) explains each choice.
+
+- [x] Dependency graph on. It was off, although the repository is public, and
+      `dependency-submission.yml` fails until it's on. Then re-run that workflow's failed job.
+- [x] Dependabot alerts on
+- [x] Malware alerts on. Dependabot security updates tried, then switched off again: for Gradle,
+      they can't fix indirect dependencies, and each attempt was a failed run (see
+      [docs/adopting.md](docs/adopting.md#dependabot)). Grouped security updates stay off.
+- [x] Automatic dependency submission stays off, since `dependency-submission.yml` does that
+- [x] Secret Protection and push protection on
+- [x] Private vulnerability reporting on, since `SECURITY.md` points to it for the pipeline, and
+      the repository watched for security alerts, so that reports and alerts reach Paul
+- [x] Code scanning: CodeQL in advanced setup (default setup off)
+
 - [ ] After the first Scorecard run, look through its findings in the Security tab. Some will stay
       low on purpose: Code-Review and Branch-Protection, as long as changes go straight to `main`
       without pull requests, and Fuzzing.
@@ -73,7 +84,8 @@ settle.
 - [ ] Complete *App content*: privacy policy, data safety, content rating, target audience, no
       ads.
 - [ ] Keep Play App Signing on (the default).
-- [ ] Generate an upload keystore locally with `keytool -genkeypair`, and keep it out of git.
+- [ ] Generate an upload keystore locally with `keytool -genkeypair`, and keep it out of git
+      (`.gitignore` excludes `*.jks` and `*.keystore`, as well as `*.p8` for Apple's API key).
 - [ ] In Google Cloud:
   - Enable the Google Play Android Developer API.
   - Create two service accounts, one for the testing tracks and one for production.
@@ -102,7 +114,8 @@ settle.
 - [ ] A ruleset on tags `v*`: only admins may create them; updating and deleting are blocked.
 - [ ] *Actions* → *General* → *Fork pull request workflows*: require approval for all external
       contributors.
-- [ ] Keep CodeQL's default setup off, because `codeql.yml` is the advanced setup.
+- [x] Keep CodeQL's default setup off, because `codeql.yml` is the advanced setup (checked on
+      9 December 2026).
 
 ## Stage 4: the Android release lane (Claude)
 
@@ -176,6 +189,12 @@ settle.
 - [ ] Optionally, SonarQube Cloud (free for public repositories with an open-source licence):
       a dashboard, duplication and coverage trends, and a quality gate on pull requests. It pays
       off once changes arrive as pull requests.
+- [ ] Give the dependency graph scopes, so the Security tab tells what ships in the apps
+      (runtime) from the build tools (development): `DEPENDENCY_GRAPH_RUNTIME_EXCLUDE_CONFIGURATIONS`
+      in `dependency-submission.yml`, matching the build classpath, `androidLintTool`,
+      `swiftExportClasspathResolvable`, the Kotlin compiler's and the test configurations. A
+      configuration the pattern misses stays runtime, which is the safe side. GitHub's preset
+      auto-triage rule then dismisses low-impact alerts about the build tools.
 - [ ] A link from the app to its build's attestation.
 - [ ] Add `java-kotlin` back to `codeql.yml` once CodeQL supports Kotlin 2.5.
 - [ ] Move CI to Xcode 27 once CodeQL supports Swift 6.4, or once Apple requires Xcode 27 for

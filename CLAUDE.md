@@ -105,6 +105,13 @@ To see the app, install the Simulator build with `xcrun simctl install`, or the 
 - **A network that intercepts HTTPS breaks the live pipeline.** A captive portal, for example,
   answers with the wrong certificate. The app then shows the certificate error in the section's
   note. That isn't a bug.
+- **`dependency-submission.yml` fails with "The Dependency graph is disabled for this
+  repository"** until the dependency graph is turned on in the repository's settings. That's
+  a setting, not a workflow problem, although the repository is public.
+- **Dependabot security updates are off on purpose.** For Gradle, Dependabot can't fix an
+  indirect dependency, and on 2026-12-09 every attempt (eight alerts about the build tools'
+  dependencies) became a failed run. Dependabot alerts and malware alerts stay on. See
+  docs/adopting.md, *Security settings*.
 - **Gradle 9.6 deprecated `by tasks.registering`.** Use `tasks.register<Type>("name") { }`.
 - **`gradle/gradle-daemon-jvm.properties` asks for Azul Zulu 21**, so the workflows install
   `zulu` 21. Any other JDK makes Gradle download Zulu first.

@@ -8,7 +8,8 @@ ways:
 - **[Just the pipeline](#b-just-the-github-directory)** for an app that already exists: copy
   `.github/` and adjust it.
 
-After those come [the differences a private repository makes](#if-the-repository-is-private),
+After those come [the security settings](#security-settings),
+[the differences a private repository makes](#if-the-repository-is-private),
 [when to run jobs on your own or rented hardware](#self-hosted-and-third-party-runners), and
 [what this project leaves out on purpose](#left-out-on-purpose).
 
@@ -109,6 +110,9 @@ Copy `.github/` and `SECURITY.md`:
 - `workflows/scorecard.yml`: OpenSSF Scorecard
 - `dependabot.yml`: version updates
 - `SECURITY.md`: how to report a vulnerability. Rewrite it for your app (see below).
+- the signing patterns at the end of `.gitignore` (`*.jks`, `*.keystore`, `*.p8`, `*.p12`,
+  `*.mobileprovision`), so an upload keystore or an App Store Connect key can't be committed
+  by accident
 
 **Choose the reporting channel by what's at stake.** This project accepts public issues for the
 apps, which have no accounts and no personal data. It asks for private reports only about the
@@ -147,12 +151,92 @@ Keep the safeguards:
 
 Then the repository settings:
 
-- security: the dependency graph, Dependabot alerts and security updates, private vulnerability
-  reporting, secret scanning and push protection
-  ([TODO.md, Stage 2b](../TODO.md#stage-2b-quality-and-security-basics))
+- the security settings, described in the [next section](#security-settings)
 - the rulesets on the default branch and on release tags, approval for fork pull request
   workflows, and CodeQL's default setup turned off
   ([TODO.md, Stage 3](../TODO.md#stage-3-accounts-stores-and-settings-paul-by-hand))
+
+## Security settings
+
+They're all on one page: the repository's *Settings* → *Security and quality* → *Advanced
+Security*. Several are off by default, even in a public repository, and the workflows rely on
+some of them. The labels below are GitHub's as of December 2026. If a setting can't be changed,
+an organization-wide *security configuration* controls it (the organization's *Settings* →
+*Advanced Security* → *Configurations*).
+
+### Private vulnerability reporting
+
+| Setting | Here | Why |
+|---|---|---|
+| Private vulnerability reporting | On | `SECURITY.md` sends reports about the pipeline through it. Anyone can then use *Security* → *Report a vulnerability*, and only the maintainers see the report. Public repositories only |
+
+**Make sure the alerts reach someone.** GitHub only notifies admins about a private report, a
+Dependabot alert or a secret if they **watch** the repository, for all activity or at least for
+security alerts: *Watch* → *Custom* → *Security alerts*. Every maintainer should do that, and
+check in their personal *Settings* → *Notifications* how the alerts reach them. To test it, open
+the *Security* tab while signed out: it should offer *Report a vulnerability*.
+
+### Dependency Scanning
+
+| Setting | Here | Why |
+|---|---|---|
+| Dependency graph | On | It was off, although the repository is public. `dependency-submission.yml` fails until it's on, and Dependabot alerts need it |
+| Automatic dependency submission | Disabled | GitHub's own job that resolves a Maven or Gradle build and submits it, with no workflow file. `dependency-submission.yml` does the same where it can be reviewed, linted and rated, with the JDK and action version this project pins. Use one or the other, not both. For a team that would rather have no workflow file, *Enabled* is a fine alternative |
+
+### Dependabot
+
+| Setting | Here | Why |
+|---|---|---|
+| Dependabot alerts | On | An alert in the *Security* tab for every dependency in the graph that has a published vulnerability, indirect ones included |
+| Malware alerts | On | An alert when a dependency's version is a known malicious package, such as a hijacked release or a typosquat. It covers Maven, which includes Gradle's dependencies, but not GitHub Actions. Off by default |
+| Dependabot auto-triage rules | GitHub's preset only ("1 rule enabled") | The preset dismisses low-impact alerts about development-scoped dependencies. `dependency-submission.yml` gives no dependency a scope, so here it dismisses nothing |
+| Prevent direct alert dismissals | Off | It turns dismissing an alert into a request to organization owners or security managers. With one maintainer, that's a request to oneself; with several people triaging alerts, consider it |
+| Dependabot security updates | Off | For Gradle, they rarely work and mostly fail visibly; see below |
+| Grouped security updates | Off | Moot while security updates are off. With them on, one pull request per vulnerability is easier to review than a bundle |
+| Dependabot version updates | Configured by `dependabot.yml` | Weekly, grouped per ecosystem, a week after each release |
+
+**Why security updates are off.** Dependabot can only fix what it finds in the repository's
+files. For Gradle, that's the dependencies declared in `gradle/libs.versions.toml`, and those
+already get the weekly version updates. Nearly all of the graph's 500 or so packages are
+indirect. When security updates were switched on here, Dependabot tried at once to fix eight
+alerts about the build tools' own dependencies (the Android Gradle Plugin's classpath, Android
+lint and Kotlin's Swift-export tooling, none of which ships in the apps). Each attempt became a
+failed *Dependabot Updates* run, whose log said: *"This is an indirect dependency not
+explicitly present in any manifest file, so Dependabot cannot update it."*
+
+The alerts stay on, and they're what matters. A vulnerable indirect dependency gets fixed by
+upgrading the dependency that brings it in, which the weekly version updates propose, or with a
+version constraint in the build. A project whose dependencies are mostly direct, or that uses
+Gradle's dependency locking (`gradle.lockfile`, which Dependabot can update), may well want
+security updates on.
+
+### Code Security
+
+| Setting | Here | Why |
+|---|---|---|
+| CodeQL analysis | Advanced setup | That's `codeql.yml`, which builds the Swift the way `test.yml` does. With the default setup on, GitHub would reject the workflow's uploads |
+| Other tools | Nothing to set | `scorecard.yml` uploads Scorecard's findings next to CodeQL's |
+| Copilot Autofix | On | It suggests fixes for CodeQL alerts, to be reviewed like any change. Nothing changes without a maintainer |
+| Prevent direct alert dismissals | Off | As for Dependabot: with one maintainer, a request to oneself |
+| Check runs failure threshold | GitHub's defaults: *High or higher* for security alerts, *Only errors* for standard alerts | The severity at which CodeQL's check fails on a pull request. It only blocks merging once a ruleset requires code scanning results, which this project doesn't |
+
+If the page says *"Code scanning configuration error"*, look at *Security* → *Code scanning* →
+*Tool status*. Here it meant that the latest Swift analysis had been cancelled for lack of a macOS
+runner; re-running the failed job is the fix.
+
+### Secret Protection
+
+| Setting | Here | Why |
+|---|---|---|
+| Secret Protection | On | Alerts in the *Security* tab for secrets found anywhere in the git history, issues and pull requests. Without it, GitHub only tells the provider ("partner alerts"), which may revoke the secret, but not you |
+| Push protection | On | Rejects a push that contains a recognised secret before it reaches GitHub. In a public repository, bots find a new secret within minutes, so an alert afterwards is too late. Personal push protection is on by default for each account, but this switch covers every contributor. Off by default |
+
+This repository wasn't offered validity checks, non-provider patterns or AI-detected secrets.
+Where they are offered, they're worth turning on: they check whether a found secret still works,
+and they find private keys, connection strings and passwords that belong to no particular provider.
+
+Push protection only recognises secrets in known formats. A keystore is a binary file it can't
+read, which is why `.gitignore` excludes signing material by file type as well.
 
 ## If the repository is private
 
@@ -163,7 +247,7 @@ Then the repository settings:
 | Required reviewers on an environment (the gate before production) | All plans | Enterprise only |
 | CodeQL (`codeql.yml`) | Free | Needs a GitHub Code Security licence, sold for Team and Enterprise |
 | zizmor | Works | Works, in the mode used here (`advanced-security: false`) |
-| Dependency graph and Dependabot alerts (`dependency-submission.yml`) | Free. The graph is on by default | Free as well, once an admin turns the dependency graph on |
+| Dependency graph and Dependabot alerts (`dependency-submission.yml`) | Free, once the dependency graph is on. It can be off even in a public repository, and the submission fails until it's on | Free as well, with the same switch |
 | Secret scanning and push protection | Free | Need GitHub Secret Protection, sold for Team and Enterprise |
 | OpenSSF Scorecard (`scorecard.yml`) | Free. Publishes a score and a badge | Runs with more permissions (see the action's README), but set `publish_results: false`, or the score becomes public. Its upload to code scanning needs Code Security, like CodeQL's |
 | Private vulnerability reporting (`SECURITY.md`) | Free | Only for public repositories. Give another channel in `SECURITY.md`, e.g. an email address |
