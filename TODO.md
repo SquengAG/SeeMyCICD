@@ -83,8 +83,14 @@ secret and variable names below are proposals that Stages 4 and 5 will settle.
 
 **Keys and Google Cloud, right away:**
 
-- [ ] Generate an upload keystore locally with `keytool -genkeypair`, and keep it out of git
-      (`.gitignore` excludes `*.jks` and `*.keystore`, as well as `*.p8` for Apple's API key).
+- [x] The upload keystore, generated on 9 December 2026 with `keytool -genkeypair`: PKCS12,
+      alias `upload`, RSA 4096, valid until 26 April 2054. Its certificate's SHA-256
+      fingerprint, which Play Console will show once it knows the upload key:
+      `11:47:20:33:87:65:43:C5:A9:D2:11:2D:DC:B4:03:22:3F:C5:71:9F:3D:0D:CB:D9:E5:A7:48:E0:44:2E:05:06`.
+      It exists in two places only: the `testing` environment (below) and one backup in a
+      password manager. No computer needs it, since only CI signs releases, and it never goes
+      into git (`.gitignore` excludes `*.jks` and `*.keystore`, as well as `*.p8` for Apple's
+      API key).
 - [ ] In Google Cloud:
   - Enable the Google Play Android Developer API.
   - Create two service accounts, one for the testing tracks and one for production.
@@ -94,13 +100,20 @@ secret and variable names below are proposals that Stages 4 and 5 will settle.
 **GitHub settings, right away.** Create the environments now, and add each secret once what it
 holds exists.
 
-- [ ] Environment `testing`: deployments from tags `v*` only.
-  - Secrets: `ANDROID_UPLOAD_KEYSTORE_BASE64`, `ANDROID_UPLOAD_KEYSTORE_PASSWORD`,
-    `ANDROID_UPLOAD_KEY_ALIAS`, `ANDROID_UPLOAD_KEY_PASSWORD`, `ASC_KEY_ID`, `ASC_ISSUER_ID`,
-    `ASC_KEY_P8_BASE64`.
-  - Variables: `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`.
-- [ ] Environment `production`: Paul as required reviewer, deployments from tags `v*` only, and
-      the production service account's variables.
+- [x] Environment `testing` (created on 9 December 2026): no reviewers, deployments from tags
+      `v*` only.
+  - [x] Secrets `ANDROID_UPLOAD_KEYSTORE_BASE64` and `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, and the
+        variable `ANDROID_UPLOAD_KEY_ALIAS` (`upload`, not a secret). PKCS12 uses the keystore's
+        password for the key, so there is no key password of its own.
+  - [ ] Variables `GCP_WORKLOAD_IDENTITY_PROVIDER` and `GCP_SERVICE_ACCOUNT` (the testing tracks'
+        service account).
+  - [ ] Secrets `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8_BASE64`, once the App Store Connect
+        API key exists.
+- [x] Environment `production` (created on 9 December 2026): Paul as required reviewer, with
+      self-review allowed (he starts promotions himself) and no bypass for administrators;
+      deployments from tags `v*` only. Promoting signs nothing, so it holds no keystore.
+  - [ ] Variables `GCP_WORKLOAD_IDENTITY_PROVIDER` and `GCP_SERVICE_ACCOUNT` (the production
+        service account).
 - [ ] A ruleset on tags `v*`: only admins may create them; updating and deleting are blocked.
 - [ ] *Actions* → *General* → *Fork pull request workflows*: require approval for all external
       contributors.
