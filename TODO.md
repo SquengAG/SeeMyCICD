@@ -57,36 +57,32 @@ Paul, by hand:
 
 ## Stage 3: accounts, stores and settings (Paul, by hand)
 
-These can run alongside the other stages. Setting up the Play account has waiting times, so it
-should start first. The secret and variable names below are proposals that Stages 4 and 5 will
-settle.
+Squeng AG's developer accounts with Apple and Google exist, and the company's other apps share
+them. This stage covers SeeMyCICD's own part, in the order of what each step waits for. It runs
+alongside Stages 4 and 5, as long as each step is done before the stage that needs it. The
+secret and variable names below are proposals that Stages 4 and 5 will settle.
 
-**Apple** (Squeng AG, team `2R4VM7C354`):
+**The app's page, right away:**
 
-- [ ] Register the explicit App ID `com.squeng.seemycicd`.
-- [ ] Create the App Store Connect record: name, primary language, bundle ID and SKU.
-- [ ] Pricing: free. Availability: **Switzerland only**.
-- [ ] Provide a privacy policy URL (a page on squeng.com).
-- [ ] Answer App Privacy: probably "Data Not Collected", since the app only calls
-      `api.github.com` from the device and Squeng AG collects nothing. Recheck before
-      submitting.
-- [ ] Fill in the age rating questionnaire.
-- [ ] Create an App Store Connect API key under *Users and Access* → *Integrations*. It needs
-      Admin, or App Manager with access to cloud-managed distribution certificates. Write down
-      the key ID and issuer ID, and keep the `.p8`, which can only be downloaded once.
-- [ ] Create a TestFlight internal testing group with automatic distribution.
+- [x] A page of SeeMyCICD's own, [www.squeng.com/seemycicd](https://www.squeng.com/seemycicd)
+      (live since 9 December 2026), rather than the company's general pages. The stores check
+      a privacy policy against the app's privacy answers, so it describes this app: Squeng AG
+      collects nothing, the app calls only `api.github.com`, and GitHub sees the device's IP
+      address. The page also gives the support email address, `seemycicd@squeng.com`, and links
+      to the repository. Both stores take it as the privacy policy URL, and Apple as the
+      support URL too.
 
-**Google Play:**
+**Assets, right away:**
 
-- [ ] Set up the developer account. Preferably use Squeng AG's organization account: personal
-      accounts created after 13 November 2023 must first run a closed test with at least 12
-      testers for 14 days before they get production access. Then complete developer
-      verification.
-- [ ] Create the app `com.squeng.seemycicd` (a package name is permanent): free, countries
-      **Switzerland only**.
-- [ ] Complete *App content*: privacy policy, data safety, content rating, target audience, no
-      ads.
-- [ ] Keep Play App Signing on (the default).
+- [x] The icon: the S of SeeMyCICD drawn as a pipeline, designed on 9 December 2026. Claude made
+      the iOS icons (default, dark and tinted), Android's adaptive icon with its monochrome
+      layer, and Play's 512 × 512 icon and 1024 × 500 feature graphic. What is where:
+      [brand/README.md](brand/README.md).
+- [ ] Screenshots for both stores, after Stages 4 and 5: builds installed from TestFlight and
+      the internal track show the whole build passport.
+
+**Keys and Google Cloud, right away:**
+
 - [ ] Generate an upload keystore locally with `keytool -genkeypair`, and keep it out of git
       (`.gitignore` excludes `*.jks` and `*.keystore`, as well as `*.p8` for Apple's API key).
 - [ ] In Google Cloud:
@@ -94,17 +90,9 @@ settle.
   - Create two service accounts, one for the testing tracks and one for production.
   - Create a Workload Identity Federation pool with a GitHub provider, restricted to
     `SquengAG/SeeMyCICD` and to the matching environment.
-  - Invite both service accounts in Play Console, with permissions for this app only.
 
-**Assets:**
-
-- [ ] The iOS app icon (1024 × 1024). `AppIcon.appiconset` has no image yet, and an upload fails
-      validation without one.
-- [ ] An Android adaptive icon with a monochrome layer (lint warns about the template's), Play's
-      512 × 512 icon, and its 1024 × 500 feature graphic.
-- [ ] Screenshots for both stores.
-
-**GitHub settings:**
+**GitHub settings, right away.** Create the environments now, and add each secret once what it
+holds exists.
 
 - [ ] Environment `testing`: deployments from tags `v*` only.
   - Secrets: `ANDROID_UPLOAD_KEYSTORE_BASE64`, `ANDROID_UPLOAD_KEYSTORE_PASSWORD`,
@@ -118,6 +106,53 @@ settle.
       contributors.
 - [x] Keep CodeQL's default setup off, because `codeql.yml` is the advanced setup (checked on
       9 December 2026).
+
+**Google Play, once the account is ready.** Stage 4 needs the app to exist.
+
+- [ ] Wait until Play Console's home page shows Squeng AG's account as an organization, with no
+      closed test required before production. Personal accounts created after 13 November 2023
+      must first run one, with at least 12 testers for 14 days.
+- [ ] Create the app `com.squeng.seemycicd` (a package name is permanent): free, countries
+      **Switzerland only**.
+- [ ] Store listing contact details: the support email address and the app's page.
+- [ ] Main store listing: the name, a short description (80 characters at most) and a full one,
+      the icon and the feature graphic from `brand/play/`, and the screenshots.
+- [ ] Complete *App content*:
+  - privacy policy: the app's page
+  - ads: none
+  - app access: everything works without signing in
+  - content rating: the questionnaire
+  - target audience: leave out the age groups under 13, which would bring in the Families
+    policy
+  - data safety: probably no data collected, for the same reasons as Apple's App Privacy below.
+    Recheck with the form open.
+  - advertising ID: not used
+- [ ] Keep Play App Signing on (the default).
+- [ ] Invite both service accounts, with permissions for this app only.
+- [ ] After the first upload (Stage 4), check on the home page that `com.squeng.seemycicd` shows
+      as registered for Android developer verification, which ties the package name and the
+      signing key to Squeng AG.
+
+**Apple, before Stage 5** (team `2R4VM7C354`):
+
+- [ ] Register the explicit App ID `com.squeng.seemycicd`.
+- [ ] Create the App Store Connect record: name, primary language, bundle ID and SKU.
+- [ ] Pricing: free. Availability: **Switzerland only**.
+- [ ] Privacy policy URL and support URL: the app's page.
+- [ ] Answer App Privacy: probably "Data Not Collected", since the app only calls
+      `api.github.com` from the device and Squeng AG collects nothing. Recheck before
+      submitting.
+- [ ] Fill in the age rating questionnaire.
+- [ ] Create an App Store Connect API key for this repository alone, under *Users and Access* →
+      *Integrations*. Give it App Manager with access to cloud-managed distribution
+      certificates; Admin works too, but can do much more. A team key can't be limited to one
+      app, so it reaches the team's other apps
+      as well; a key of its own can at least be revoked without breaking theirs (see
+      [docs/adopting.md](docs/adopting.md#if-your-store-accounts-publish-other-apps-too)). Write
+      down the key ID and issuer ID, and keep the `.p8`, which can only be downloaded once.
+- [ ] Create a TestFlight internal testing group with automatic distribution.
+- [ ] The product page: subtitle, description, keywords and the screenshots. The icon comes with
+      the build.
 
 ## Stage 4: the Android release lane (Claude)
 

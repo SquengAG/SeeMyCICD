@@ -101,6 +101,9 @@ Delete what you don't need, keeping the ports and adapters structure if you like
 run built it; a support screen is a good place for that. The *live pipeline* needs a public
 repository (see below).
 
+Replace the icons, which are SeeMyCICD's. [brand/README.md](../brand/README.md) lists every
+file and the rules each must follow, such as no alpha channel in the iOS icon.
+
 ## B. Just the `.github/` directory
 
 Copy `.github/` and `SECURITY.md`:
@@ -155,6 +158,16 @@ Then the repository settings:
 - the security settings, described in the [next section](#security-settings)
 - the ruleset on the release tags, and approval for fork pull request workflows
   ([TODO.md, Stage 3](../TODO.md#stage-3-accounts-stores-and-settings-paul-by-hand))
+
+### If your store accounts publish other apps too
+
+Limit each repository's access to its own app as far as the stores allow. Play Console can limit
+a service account to one app, and Stage 3 does that. App Store Connect can't limit a team API
+key to particular apps: the key reaches every app of the team, so a leaked key could also upload
+builds for the other apps and change their records. Give each repository a key of its own, with
+the smallest role that works (App Manager with access to cloud-managed distribution
+certificates, rather than Admin), so that one can be revoked without breaking the others. Keep
+it in an environment that only release tags can deploy from.
 
 ## Security settings
 

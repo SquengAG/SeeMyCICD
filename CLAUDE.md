@@ -115,5 +115,10 @@ To see the app, install the Simulator build with `xcrun simctl install`, or the 
   dependencies) became a failed run. Dependabot alerts and malware alerts stay on. See
   docs/adopting.md, *Security settings*.
 - **Gradle 9.6 deprecated `by tasks.registering`.** Use `tasks.register<Type>("name") { }`.
+- **Moving Android resources between folders can break the next build.** On 2026-12-09 the
+  launcher icons moved from `drawable-v24/` and `mipmap-anydpi-v26/` to `drawable/` and
+  `mipmap-anydpi/`. The incremental resource merge then left them out ("resource
+  mipmap/ic_launcher not found"), and even after `:androidApp:clean` the build cache served the
+  same broken merge. `./gradlew :androidApp:mergeDebugResources --rerun-tasks` fixed it.
 - **`gradle/gradle-daemon-jvm.properties` asks for Azul Zulu 21**, so the workflows install
   `zulu` 21. Any other JDK makes Gradle download Zulu first.
