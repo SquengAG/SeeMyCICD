@@ -137,34 +137,61 @@ holds exists.
       deployments from tags `v*` only. Promoting signs nothing, so it holds no keystore.
   - [x] Variables `GCP_WORKLOAD_IDENTITY_PROVIDER` (the same provider) and
         `GCP_SERVICE_ACCOUNT` (`play-production@seemycicd.iam.gserviceaccount.com`).
-- [ ] A ruleset on tags `v*`: only admins may create them; updating and deleting are blocked.
-- [ ] *Actions* → *General* → *Fork pull request workflows*: require approval for all external
-      contributors.
+- [x] Two rulesets on tags `v*` (created on 10 December 2026), because a ruleset's bypass list
+      applies to all its rules. See [docs/adopting.md](docs/adopting.md#rulesets-on-the-release-tags).
+  - *Release tags: who may create them*: Restrict creations, bypassed by organization and
+    repository admins.
+  - *Release tags: never moved or deleted*: Restrict updates, Restrict deletions and Block
+    force pushes, with nobody on the bypass list.
+- [x] *Actions* → *General* (10 December 2026): approval for fork pull request workflows from
+      all external contributors; workflow permissions read-only; Actions may not create or
+      approve pull requests.
 - [x] Keep CodeQL's default setup off, because `codeql.yml` is the advanced setup (checked on
       9 December 2026).
 
 **Google Play, once the account is ready.** Stage 4 needs the app to exist.
 
-- [ ] Wait until Play Console's home page shows Squeng AG's account as an organization, with no
+- [x] Wait until Play Console's home page shows Squeng AG's account as an organization, with no
       closed test required before production. Personal accounts created after 13 November 2023
-      must first run one, with at least 12 testers for 14 days.
-- [ ] Create the app `com.squeng.seemycicd` (a package name is permanent): free, countries
-      **Switzerland only**.
-- [ ] Store listing contact details: the support email address and the app's page.
+      must first run one, with at least 12 testers for 14 days. (Ready on 10 December 2026: an
+      organization account, inviting its first app.)
+- [x] Create the app (10 December 2026): name SeeMyCICD, package name `com.squeng.seemycicd`
+      (permanent, and the same as `applicationId`), default language English (United States),
+      an app, free. Accepted the Developer Program Policies, Play App Signing's terms and the US
+      export laws. Play's automatic protection stays on: it adds an installer check to the APKs
+      Play delivers. The countries, **Switzerland only**, are set on the production track, once
+      there is one; internal testing has no country list.
+- [x] *Store settings* (10 December 2026): category **Software & Demos** (*Libraries & Demo*;
+      Play has no developer tools category), no tags; contact email `seemycicd@squeng.com`,
+      website `https://www.squeng.com/seemycicd`, no phone number; external marketing on.
 - [ ] Main store listing: the name, a short description (80 characters at most) and a full one,
       the icon and the feature graphic from `brand/play/`, and the screenshots.
-- [ ] Complete *App content*:
-  - privacy policy: the app's page
+- [x] Complete *App content* (all eleven declarations saved on 10 December 2026):
+  - privacy policy: `https://www.squeng.com/seemycicd`
   - ads: none
-  - app access: everything works without signing in
-  - content rating: the questionnaire
-  - target audience: leave out the age groups under 13, which would bring in the Families
-    policy
-  - data safety: probably no data collected, for the same reasons as Apple's App Privacy below.
-    Recheck with the form open.
+  - app access: everything works without special access
+  - content rating: the IARC questionnaire, category *All other app types*, no to every
+    question. PEGI 3 in Europe, Switzerland included, and the lowest rating everywhere else.
+    The certificates go to `seemycicd@squeng.com`.
+  - target audience: 18 and over only. It says who the app is for, not who may install it,
+    and leaving out the age groups under 13 keeps the Families policy out.
+  - data safety: no data collected or shared. The app's only network traffic is anonymous
+    requests to GitHub's public API, whose User-Agent names nothing but the app's version;
+    the build details and the install source are read on the device and stay there.
   - advertising ID: not used
+  - government apps, financial features, health: none apply
+  - trader status: the developer account is a trader (Squeng AG, with the company's contact
+    details only), and that applies to this app too. No terms of use: the app has neither
+    accounts nor purchases, and Play would show the link worldwide.
 - [ ] Keep Play App Signing on (the default).
-- [ ] Invite both service accounts, with permissions for this app only.
+- [x] Invite both service accounts, with permissions for this app only (10 December 2026,
+      *Users and permissions*, no account permissions, no expiry):
+  - `play-testing`: *View app information (read-only)* and *Release apps to testing tracks*.
+  - `play-production`: *View app information (read-only)* and *Release to production, exclude
+    devices, and use Play App Signing*. Play adds *Manage policy declarations* and *Manage deep
+    links* to the production permission and won't let them be unticked. Publishing to
+    production outweighs both, and only the `production` environment, behind Paul's approval,
+    can use the account.
 - [ ] After the first upload (Stage 4), check on the home page that `com.squeng.seemycicd` shows
       as registered for Android developer verification, which ties the package name and the
       signing key to Squeng AG.
@@ -172,7 +199,8 @@ holds exists.
 **Apple, before Stage 5** (team `2R4VM7C354`):
 
 - [ ] Register the explicit App ID `com.squeng.seemycicd`.
-- [ ] Create the App Store Connect record: name, primary language, bundle ID and SKU.
+- [ ] Create the App Store Connect record: name, primary language English (U.S.), as on Play,
+      bundle ID and SKU.
 - [ ] Pricing: free. Availability: **Switzerland only**.
 - [ ] Privacy policy URL and support URL: the app's page.
 - [ ] Answer App Privacy: probably "Data Not Collected", since the app only calls

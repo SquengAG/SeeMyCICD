@@ -156,8 +156,8 @@ Keep the safeguards:
 Then the repository settings:
 
 - the security settings, described in the [next section](#security-settings)
-- the ruleset on the release tags, and approval for fork pull request workflows
-  ([TODO.md, Stage 3](../TODO.md#stage-3-accounts-stores-and-settings-paul-by-hand))
+- the [rulesets on the release tags](#rulesets-on-the-release-tags), and the
+  [Actions settings](#actions-settings)
 
 ### If your store accounts publish other apps too
 
@@ -266,6 +266,38 @@ On another page: *Settings* → *Rules* → *Rulesets* → *New ruleset* → *Ne
 A ruleset rather than classic branch protection: Scorecard can read rulesets with the workflow's
 default token, but classic branch protection only with a personal access token.
 
+### Rulesets on the release tags
+
+A `v*` tag starts a release, and its build is signed and uploaded. So only admins may create
+one, and once it exists nobody may move or delete it, admins included. A ruleset's bypass list
+applies to all its rules, so that takes two, both under *New ruleset* → *New tag ruleset*:
+
+| Setting | *Release tags: who may create them* | *Release tags: never moved or deleted* |
+|---|---|---|
+| Enforcement status | Active | Active |
+| Bypass list | *Organization admin* and *Repository admin*, *Always allow* | Empty |
+| Target tags | Include by pattern: `v*` | Include by pattern: `v*` |
+| Rules | Restrict creations | Restrict updates, Restrict deletions, Block force pushes |
+
+The form pre-checks *Restrict deletions* and *Block force pushes*: untick them in the first
+ruleset, where admins could bypass them.
+
+A tag pushed by mistake therefore stays. The fix is the next version, never a moved tag, so
+every tag keeps pointing at the commit its build came from. The environments (`testing` and
+`production`) and the Workload Identity Federation provider accept only `v*` tags as well.
+
+### Actions settings
+
+*Settings* → *Actions* → *General*:
+
+| Setting | Here | Why |
+|---|---|---|
+| Approval for running fork pull request workflows from contributors | Require approval for all external contributors | A pull request from a fork runs the fork's version of a workflow. Somebody should read it first |
+| Workflow permissions | Read repository contents and packages permissions | The default token can only read; each workflow asks for more where it needs it |
+| Allow GitHub Actions to create and approve pull requests | Off | So that no workflow can approve its own changes |
+
+GitHub's defaults for a new repository are the last two; check them anyway.
+
 ## Reading Scorecard's score
 
 `scorecard.yml` publishes the score that the README's badge shows; the details are on
@@ -310,7 +342,7 @@ Two more remarks:
 |---|---|---|
 | GitHub-hosted runners | Standard runners are free, macOS included | Charged against a monthly allowance ($12 on Free, $18 on Pro and Team). Linux 2-core costs $0.006 a minute and macOS $0.062, about ten times as much. |
 | Environments with secrets and tag rules | All plans | Pro, Team or Enterprise |
-| Rulesets (the one on `main`, and the one on release tags) | All plans | Pro, Team or Enterprise |
+| Rulesets (the one on `main`, and the two on release tags) | All plans | Pro, Team or Enterprise |
 | Required reviewers on an environment (the gate before production) | All plans | Enterprise only |
 | CodeQL (`codeql.yml`) | Free | Needs a GitHub Code Security licence, sold for Team and Enterprise |
 | zizmor | Works | Works, in the mode used here (`advanced-security: false`) |
