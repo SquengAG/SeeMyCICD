@@ -91,11 +91,32 @@ secret and variable names below are proposals that Stages 4 and 5 will settle.
       password manager. No computer needs it, since only CI signs releases, and it never goes
       into git (`.gitignore` excludes `*.jks` and `*.keystore`, as well as `*.p8` for Apple's
       API key).
-- [ ] In Google Cloud:
-  - Enable the Google Play Android Developer API.
-  - Create two service accounts, one for the testing tracks and one for production.
-  - Create a Workload Identity Federation pool with a GitHub provider, restricted to
-    `SquengAG/SeeMyCICD` and to the matching environment.
+- [x] In Google Cloud, a project of SeeMyCICD's own, apart from Deposplit's:
+  - [x] Project **SeeMyCICD**, ID `seemycicd`, number `315246444048`, created on 10 December
+        2026 by the Google account that owns Squeng AG's Play developer account. No
+        organization and no billing account. Play no longer needs the project linked.
+  - [x] Enable the Google Play Android Developer API, IAM Service Account Credentials API,
+        Security Token Service API, IAM API and Cloud Resource Manager API. The other APIs
+        Google turns on in a new project stay as they are; without billing they cost nothing.
+  - [x] Two service accounts with no Cloud roles and no keys, one for the testing tracks and
+        one for production. Play Console invites them by email (below), which is why they
+        exist: a federated GitHub identity has no email address.
+    - `play-testing@seemycicd.iam.gserviceaccount.com`
+    - `play-production@seemycicd.iam.gserviceaccount.com`
+  - [x] A Workload Identity Federation pool `github` with an OIDC provider `seemycicd`, whose
+        full name is
+        `projects/315246444048/locations/global/workloadIdentityPools/github/providers/seemycicd`:
+    - Issuer `https://token.actions.githubusercontent.com`, with the default audience.
+    - Mapping: `google.subject` = `assertion.sub` only.
+    - Condition: `assertion.repository_id == '1488347119' && assertion.repository_owner_id ==
+      '100080071' && assertion.ref.startsWith('refs/tags/v')`. IDs rather than names, so a
+      renamed or re-created repository of the same name gets nothing, and only runs from `v*`
+      tags, as the environments require.
+  - [x] Each environment may impersonate its own service account, and nothing else: Workload
+        Identity User (`roles/iam.workloadIdentityUser`) on `play-testing` for
+        `principal://iam.googleapis.com/projects/315246444048/locations/global/workloadIdentityPools/github/subject/repo:SquengAG/SeeMyCICD:environment:testing`,
+        and on `play-production` for the same with `environment:production`. No project-wide
+        roles.
 
 **GitHub settings, right away.** Create the environments now, and add each secret once what it
 holds exists.
@@ -105,15 +126,17 @@ holds exists.
   - [x] Secrets `ANDROID_UPLOAD_KEYSTORE_BASE64` and `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, and the
         variable `ANDROID_UPLOAD_KEY_ALIAS` (`upload`, not a secret). PKCS12 uses the keystore's
         password for the key, so there is no key password of its own.
-  - [ ] Variables `GCP_WORKLOAD_IDENTITY_PROVIDER` and `GCP_SERVICE_ACCOUNT` (the testing tracks'
-        service account).
+  - [x] Variables `GCP_WORKLOAD_IDENTITY_PROVIDER` (the provider's full name, above) and
+        `GCP_SERVICE_ACCOUNT` (`play-testing@seemycicd.iam.gserviceaccount.com`). Variables,
+        not secrets: they only work from this repository's environment on a `v*` tag, and the
+        logs show them in full.
   - [ ] Secrets `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8_BASE64`, once the App Store Connect
         API key exists.
 - [x] Environment `production` (created on 9 December 2026): Paul as required reviewer, with
       self-review allowed (he starts promotions himself) and no bypass for administrators;
       deployments from tags `v*` only. Promoting signs nothing, so it holds no keystore.
-  - [ ] Variables `GCP_WORKLOAD_IDENTITY_PROVIDER` and `GCP_SERVICE_ACCOUNT` (the production
-        service account).
+  - [x] Variables `GCP_WORKLOAD_IDENTITY_PROVIDER` (the same provider) and
+        `GCP_SERVICE_ACCOUNT` (`play-production@seemycicd.iam.gserviceaccount.com`).
 - [ ] A ruleset on tags `v*`: only admins may create them; updating and deleting are blocked.
 - [ ] *Actions* → *General* → *Fork pull request workflows*: require approval for all external
       contributors.
