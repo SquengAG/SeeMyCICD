@@ -290,23 +290,45 @@ holds exists.
     reflection, kotlinx.serialization and Ktor among them. Checked with a build signed by a
     throwaway key: R8 reported no missing rules, and on an Android 16 phone every section
     worked, the live pipeline included.
-- [ ] Gradle Play Publisher (`com.github.triplet.play`, 4.1.2 in December 2026). Check that it
-      works with AGP 9.5, and that it accepts Application Default Credentials, i.e. Workload
-      Identity Federation. Fallback: a service account's JSON key as a `testing` secret.
+- [x] How to upload (decided on 11 December 2026): the **Google Play Developer API** directly,
+      with `curl`, not Gradle Play Publisher (GPP).
+  - Neither Google, JetBrains, GitHub nor Gradle offers an upload tool of its own. The API is
+    the official interface. GPP, fastlane's `supply` and `r0adkll/upload-google-play` are all
+    unofficial.
+  - GPP 4.1.2 would have worked: it supports AGP 9 and the configuration cache (checked here
+    with AGP 9.5.3 and Gradle 9.9.3), and Application Default Credentials since 3.12. But it
+    calls itself unofficial and is in maintenance mode, where "issues are ignored", so a
+    future AGP that breaks it could leave the lane stuck. And it runs inside the Gradle build
+    that holds the signing key.
+  - With the API, the upload is four requests: open an edit, upload the bundle, put it on the
+    track, commit the edit. `google-github-actions/auth` provides an access token with the
+    scope `https://www.googleapis.com/auth/androidpublisher`. Promotion (Stage 6) is three
+    requests on the same pattern. Every step shows in the workflow, which suits a teaching
+    project, and nothing needs Dependabot.
+  - R8's mapping file travels inside the AAB
+    (`BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map`), and Play reads it
+    from there, so it needs no upload of its own.
 - [ ] `release.yml`, on tags `v*`:
   - It calls `test.yml` first.
   - A guard checks that the tag's commit is on `main`.
-  - Then an `android` job in environment `testing`, with caches off: `bundleRelease`, upload to
-    the internal track, `actions/attest-build-provenance` on the AAB, and the AAB kept as an
-    artifact.
+  - An `android` job in environment `testing`, with caches off: `bundleRelease`,
+    `actions/attest-build-provenance` on the AAB, and the AAB kept as an artifact.
     - The keystore is decoded from `ANDROID_UPLOAD_KEYSTORE_BASE64` into `$RUNNER_TEMP`, and
       the job passes its path, password and alias as the environment variables above.
     - No configuration cache: it would store the signing config's password with the task
       graph.
-    - The mapping file goes to Play with the bundle, for readable crash reports, and is kept as
-      an artifact as well.
+  - A `play` job, also in `testing`, which never sees the signing key: it downloads the AAB,
+    gets an access token through Workload Identity Federation (`id-token: write`), and
+    uploads to the internal track with `curl`, with `status: completed`.
+    - Check the track's API name on the first run. The Console says *Internal testing*; GPP
+      and others send `internal`, while Google's track table lists `qa`.
+    - The bundle upload needs a long timeout (Google recommends two minutes).
+    - Only one edit can be open per service account at a time, and a change in Play Console
+      during the upload discards the edit.
 - [ ] Play's API can't upload an app's very first bundle. Upload the AAB from the first run's
-      artifact by hand, so even the first upload is a CI build.
+      artifact by hand, so even the first upload is a CI build. Roll it out to internal testing
+      in Play Console, rather than leaving it a draft: an app that has never had a release
+      reportedly accepts only draft releases through the API.
 - [ ] Check:
   - A build installed from the internal track shows its build number, commit and Release run,
     and "Google Play".
@@ -337,8 +359,9 @@ holds exists.
 ## Stage 6: promotion (Claude, then Paul)
 
 - [ ] `promote.yml`: `workflow_dispatch`, in environment `production`. It promotes the build from
-      Play's internal track to production as a staged rollout (Gradle Play Publisher's
-      `promoteReleaseArtifact`), and a second run completes the rollout.
+      Play's internal track to production as a staged rollout, through the Play Developer API
+      like the upload (`edits.tracks.update` with `status: inProgress` and a `userFraction`),
+      and a second run completes the rollout.
 - [ ] Submit to the App Store by hand the first time: metadata, screenshots, review notes, and a
       phased release.
 - [ ] Optionally, automate App Store submission through the App Store Connect API.

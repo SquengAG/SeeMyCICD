@@ -257,7 +257,8 @@ What shaped the Kotlin API that Swift sees:
 - **R8** shrinks and obfuscates the release build, resources included. There are no keep rules
   of our own: kotlinx.serialization, Ktor, OkHttp and kotlinx.coroutines ship theirs, and R8
   reported no missing rules. `proguard-rules.pro` only keeps line numbers, so that crash
-  reports read well once Play deobfuscates them with the mapping file. On 11 December 2026 a
+  reports read well once Play deobfuscates them with the mapping file, which the AAB carries
+  in its `BUNDLE-METADATA`. On 11 December 2026 a
   release build showed all three sections on an Android 16 phone, the live pipeline included.
 
 To check a release build locally, sign it with a throwaway key, never the upload key:
