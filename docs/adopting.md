@@ -112,6 +112,8 @@ Copy `.github/` and `SECURITY.md`:
 - `workflows/codeql.yml`: code scanning
 - `workflows/dependency-submission.yml`: the Gradle dependencies for the dependency graph
 - `workflows/scorecard.yml`: OpenSSF Scorecard
+- `workflows/release.yml`: the release lane, on tags `v*`. It needs the environments, the
+  Google Cloud setup and the store accounts first (Stage 3 of [TODO.md](../TODO.md)).
 - `dependabot.yml`: version updates
 - `SECURITY.md`: how to report a vulnerability. Rewrite it for your app (see below).
 - the signing patterns at the end of `.gitignore` (`*.jks`, `*.keystore`, `*.p8`, `*.p12`,
@@ -125,8 +127,8 @@ personal data or payments should take every security report privately. GitHub's 
 vulnerability reporting does that for public repositories; a private repository needs another
 channel, such as an email address that more than one person reads.
 
-The release and promotion workflows will join them in later stages ([TODO.md](../TODO.md)). Then
-adjust:
+The iOS part of the release lane and the promotion workflow will join them in later stages
+([TODO.md](../TODO.md)). Then adjust:
 
 | In | What | Here |
 |---|---|---|
@@ -140,6 +142,8 @@ adjust:
 | `dependabot.yml` | Ecosystems: add `swift` for Swift packages, `bundler` if you use fastlane | `github-actions`, `gradle` |
 | `schedule` | Spread the cron minutes, so not every repository runs at 05:23 | `23 5 * * 1`, `41 5 * * 1`, `59 5 * * 1` |
 | `README.md` | The Scorecard badge's owner and repository | `github.com/SquengAG/SeeMyCICD` |
+| `release.yml`, `android` job | The bundle task and its output, and your upload key's certificate (`keytool -list -v -keystore …` shows its SHA-256) | `:androidApp:bundleRelease`, `UPLOAD_CERTIFICATE_SHA256` |
+| `release.yml`, `play` job | The package name, and the repository variable `PLAY_UPLOADS`, set to `true` once the first bundle is on Play | `com.squeng.seemycicd` |
 
 Keep the safeguards:
 

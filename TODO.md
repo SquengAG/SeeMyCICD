@@ -308,27 +308,38 @@ holds exists.
   - R8's mapping file travels inside the AAB
     (`BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map`), and Play reads it
     from there, so it needs no upload of its own.
-- [ ] `release.yml`, on tags `v*`:
-  - It calls `test.yml` first.
-  - A guard checks that the tag's commit is on `main`.
-  - An `android` job in environment `testing`, with caches off: `bundleRelease`,
-    `actions/attest-build-provenance` on the AAB, and the AAB kept as an artifact.
+- [x] `release.yml`, on tags `v*` (written on 11 December 2026, not yet run):
+  - `guard`: the tag has the form `v1.2.3`, and its commit is on `main`.
+  - `test`: calls `test.yml`, with GitHub's self-repository syntax `uses: $/…`, which runs it
+    from the tag's own commit.
+  - `android`, in environment `testing`: `bundleRelease` with Gradle's caches off, the
+    signature checked against the upload key's certificate, `actions/attest` on the AAB (GitHub
+    now recommends it over `attest-build-provenance`, which wraps it), and the AAB kept as the
+    artifact `SeeMyCICD-aab`.
     - The keystore is decoded from `ANDROID_UPLOAD_KEYSTORE_BASE64` into `$RUNNER_TEMP`, and
-      the job passes its path, password and alias as the environment variables above.
+      removed after the build.
     - No configuration cache: it would store the signing config's password with the task
       graph.
-  - A `play` job, also in `testing`, which never sees the signing key: it downloads the AAB,
-    gets an access token through Workload Identity Federation (`id-token: write`), and
-    uploads to the internal track with `curl`, with `status: completed`.
-    - Check the track's API name on the first run. The Console says *Internal testing*; GPP
-      and others send `internal`, while Google's track table lists `qa`.
-    - The bundle upload needs a long timeout (Google recommends two minutes).
-    - Only one edit can be open per service account at a time, and a change in Play Console
-      during the upload discards the edit.
-- [ ] Play's API can't upload an app's very first bundle. Upload the AAB from the first run's
-      artifact by hand, so even the first upload is a CI build. Roll it out to internal testing
-      in Play Console, rather than leaving it a draft: an app that has never had a release
-      reportedly accepts only draft releases through the API.
+  - `play`, also in `testing`, which never sees the upload key: it downloads the AAB, gets an
+    access token for `play-testing` through Workload Identity Federation (no credentials
+    file), and makes the four requests with `curl`, with `status: completed` and a release
+    note naming the build and the commit. If Play refuses, the log shows Play's reason.
+    - It runs only once the repository variable `PLAY_UPLOADS` is `true` (below). Until then,
+      it is skipped.
+    - The track's API name is unconfirmed: the Console says *Internal testing*, GPP and others
+      send `internal`, and Google's track table lists `qa`. The first upload will tell.
+  - Checked before the first tag: zizmor (pedantic) and shellcheck find nothing, and the upload
+    script ran against a local stand-in for the API, including a wrong version code and an
+    unknown package.
+- [ ] The first tag, `v1.0.0`, created by Paul. Its `play` job is skipped.
+- [ ] Play's API can't upload an app's very first bundle. Download the artifact
+      `SeeMyCICD-aab` from that run and upload it by hand under *Test and release* → *Internal
+      testing*, so even the first upload is a CI build. Roll it out to internal testing,
+      rather than leaving it a draft: an app that has never had a release reportedly accepts
+      only draft releases through the API. Then accept Play App Signing, if Play asks.
+- [ ] Then set the repository variable `PLAY_UPLOADS` to `true` (*Settings* → *Secrets and
+      variables* → *Actions* → *Variables*). From the next tag on, `release.yml` uploads by
+      itself.
 - [ ] Check:
   - A build installed from the internal track shows its build number, commit and Release run,
     and "Google Play".

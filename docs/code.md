@@ -114,7 +114,7 @@ in the iOS framework.
   | Response | Becomes |
   |---|---|
   | 200 | runs (unknown JSON fields ignored) |
-  | 404 | no runs: no such repository, or no such workflow *yet* (`release.yml` arrives in Stage 4) |
+  | 404 | no runs: no such repository, or no such workflow, e.g. a fork without `release.yml` |
   | 429, or 403 with `x-ratelimit-remaining: 0` | `RateLimited`, with the reset time from `x-ratelimit-reset` |
   | any other non-2xx status | `HttpFailure(status)` |
   | an exception while connecting | `Unreachable(message)`, e.g. a wrong certificate behind a captive portal |

@@ -1,0 +1,223 @@
+name: Release
+
+# The release lane, started by a tag v1.2.3 on a commit of main. Only admins may create such a
+# tag, and nobody may move or delete one (docs/adopting.md, "Rulesets on the release tags").
+# - guard: the tag's form, and that its commit is on main
+# - test: test.yml, so a release can only ship a commit that passes it
+# - android: the signed AAB, attested and kept as an artifact
+# - play: the AAB to Play's internal track, through the Play Developer API
+#
+# Never rename this file. Its run number is the build number, on Android and iOS alike, and a
+# renamed workflow would count from 1 again.
+
+on:
+  push:
+    tags: [ 'v*' ]
+
+permissions:
+  contents: read
+
+concurrency:
+  # One release at a time, and never cancelled halfway, which could leave an upload half done.
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: Tag on main
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+        # The whole history, so that main is there to compare the tag with.
+        fetch-depth: 0
+    - name: Check the tag and its commit
+      id: tag
+      env:
+        TAG: ${{ github.ref_name }}
+      run: |
+        # Three numbers, which both stores accept as a version.
+        if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo "::error::A release tag looks like v1.2.3, not like $TAG."
+          exit 1
+        fi
+        # A tag on a commit that never reached main ships nothing.
+        if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+          echo "::error::$TAG points at $GITHUB_SHA, which is not on main."
+          exit 1
+        fi
+        echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Test
+    needs: guard
+    # $/ is this repository at the commit that is running, here the tag's.
+    uses: $/.github/workflows/test.yml
+    permissions:
+      contents: read
+
+  android:
+    name: Android bundle
+    needs: [ guard, test ]
+    runs-on: ubuntu-latest
+    # The upload key's secrets exist only in this environment, which deploys from v* tags only.
+    environment: testing
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write # to sign the attestation with a Sigstore certificate for this run
+      attestations: write # to store the attestation with the repository
+    env:
+      VERSION: ${{ needs.guard.outputs.version }}
+      # The upload key's certificate (TODO.md, Stage 3). Public: Play Console shows it too.
+      UPLOAD_CERTIFICATE_SHA256: '11:47:20:33:87:65:43:C5:A9:D2:11:2D:DC:B4:03:22:3F:C5:71:9F:3D:0D:CB:D9:E5:A7:48:E0:44:2E:05:06'
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - name: Validate the Gradle wrapper
+      uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+    - name: Set up JDK 21
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: 'zulu'
+        java-version: '21'
+    - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      with:
+        # A release is built from scratch. A restored cache could carry anything an earlier run,
+        # of any workflow, put into it.
+        cache-disabled: true
+    - name: Decode the upload key
+      env:
+        KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+      run: |
+        umask 077
+        printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.p12"
+    - name: Build and sign the bundle
+      # Without the configuration cache, which would store the signing config's password along
+      # with the task graph.
+      env:
+        ANDROID_UPLOAD_KEYSTORE_PATH: ${{ runner.temp }}/upload.p12
+        ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+        ANDROID_UPLOAD_KEY_ALIAS: ${{ vars.ANDROID_UPLOAD_KEY_ALIAS }}
+      run: |
+        ./gradlew --no-configuration-cache --no-build-cache :androidApp:bundleRelease \
+          -Pseemycicd.versionName="$VERSION" -Pseemycicd.buildNumber="$GITHUB_RUN_NUMBER"
+    - name: Remove the upload key
+      if: always()
+      run: rm -f "$RUNNER_TEMP/upload.p12"
+    - name: Check the signature
+      # Signed with the upload key: an unsigned bundle, or one signed with another key, stops
+      # here rather than at Play.
+      run: |
+        mkdir dist
+        aab="dist/SeeMyCICD-$VERSION-$GITHUB_RUN_NUMBER.aab"
+        cp androidApp/build/outputs/bundle/release/androidApp-release.aab "$aab"
+        keytool -J-Duser.language=en -printcert -jarfile "$aab" | tee dist/certificate.txt
+        if ! grep -qF "SHA256: $UPLOAD_CERTIFICATE_SHA256" dist/certificate.txt; then
+          echo "::error::The bundle isn't signed with the upload key."
+          exit 1
+        fi
+        rm dist/certificate.txt
+    - name: Attest the bundle
+      # Anyone can then check that this very file came from this workflow run, at this commit:
+      # gh attestation verify SeeMyCICD-<version>-<build>.aab --repo SquengAG/SeeMyCICD
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      with:
+        subject-path: dist/*.aab
+    - name: Keep the bundle
+      # For the play job, and for uploading by hand: Play's API can't upload an app's very first
+      # bundle.
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: SeeMyCICD-aab
+        path: dist/*.aab
+        if-no-files-found: error
+
+  play:
+    name: Upload to Play's internal track
+    needs: [ guard, android ]
+    # The repository variable PLAY_UPLOADS is set to true once the very first bundle has been
+    # uploaded by hand. Until then, Play's API doesn't know the app, and this job is skipped.
+    if: vars.PLAY_UPLOADS == 'true'
+    runs-on: ubuntu-latest
+    # For the service account that may release to testing tracks. This job never sees the
+    # upload key: it doesn't use the environment's secrets.
+    environment: testing
+    timeout-minutes: 15
+    permissions:
+      id-token: write # to exchange the job's GitHub token for the service account's token
+    env:
+      VERSION: ${{ needs.guard.outputs.version }}
+      PACKAGE_NAME: com.squeng.seemycicd
+      TRACK: internal
+    steps:
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: SeeMyCICD-aab
+        path: dist
+    - name: Authenticate to Google
+      id: google
+      # No key: Google trusts this repository's GitHub tokens on v* tags, and the testing
+      # environment may act as its service account (TODO.md, Stage 3).
+      uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+      with:
+        workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+        service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+        token_format: access_token
+        access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+        access_token_lifetime: 900s
+        # Only the token, which the action masks in the log. No credentials file.
+        create_credentials_file: false
+        export_environment_variables: false
+    - name: Upload the bundle
+      # Four requests to the Play Developer API:
+      # https://developers.google.com/android-publisher/edits
+      env:
+        ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+      run: |
+        set -euo pipefail
+        aab="dist/SeeMyCICD-$VERSION-$GITHUB_RUN_NUMBER.aab"
+        api="https://androidpublisher.googleapis.com/androidpublisher/v3/applications/$PACKAGE_NAME"
+        upload="https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/$PACKAGE_NAME"
+        # A request to the API. If Play refuses, the log shows Play's reason.
+        play() {
+          local response
+          if response=$(curl --silent --show-error --fail-with-body \
+              --header "Authorization: Bearer $ACCESS_TOKEN" "$@"); then
+            printf '%s\n' "$response"
+          else
+            printf '%s\n' "$response" >&2
+            echo "::error::Play: $(jq --raw-output '.error.message // empty' <<< "$response" 2> /dev/null)" >&2
+            return 1
+          fi
+        }
+
+        # 1. An edit: a draft of the app's state on Play, which only a commit publishes.
+        edit=$(play --request POST "$api/edits" | jq --exit-status --raw-output .id)
+        echo "Opened edit $edit."
+
+        # 2. The bundle. Play reads its version code, and refuses one it has seen before.
+        version_code=$(play --request POST --max-time 300 \
+          --header 'Content-Type: application/octet-stream' --data-binary "@$aab" \
+          "$upload/edits/$edit/bundles?uploadType=media" | jq --exit-status --raw-output .versionCode)
+        if [[ "$version_code" != "$GITHUB_RUN_NUMBER" ]]; then
+          echo "::error::Play read version code $version_code, not $GITHUB_RUN_NUMBER."
+          exit 1
+        fi
+        echo "Uploaded version code $version_code."
+
+        # 3. A release on the track, for all its testers at once.
+        jq --null-input --arg name "$VERSION ($version_code)" --arg code "$version_code" \
+          --arg notes "Build $version_code of $VERSION, from commit ${GITHUB_SHA:0:7}." \
+          '{releases: [{name: $name, versionCodes: [$code], status: "completed",
+            releaseNotes: [{language: "en-US", text: $notes}]}]}' |
+          play --request PUT --header 'Content-Type: application/json' --data-binary @- \
+            "$api/edits/$edit/tracks/$TRACK" | jq .
+
+        # 4. The commit, which publishes the edit.
+        play --request POST "$api/edits/$edit:commit" | jq .

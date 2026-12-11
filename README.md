@@ -55,7 +55,7 @@ flowchart TD
 | Dependency graph: [`dependency-submission.yml`](.github/workflows/dependency-submission.yml), so Dependabot alerts cover Gradle | push to `main` | ✅ |
 | Supply-chain rating: [`scorecard.yml`](.github/workflows/scorecard.yml), OpenSSF Scorecard | push to `main`, Mondays | ✅ |
 | The build passport app (see [Architecture](#architecture)) | | ✅ |
-| Release to Play's internal track and to TestFlight: `release.yml` | tag `v*` | planned |
+| Release to Play's internal track: [`release.yml`](.github/workflows/release.yml); TestFlight in Stage 5 | tag `v*` | written, not yet run |
 | Promotion to production: `promote.yml` | manual, behind an approval | planned |
 
 The planned stages, and what has to be set up by hand for them, are in [TODO.md](TODO.md).
@@ -96,6 +96,24 @@ Around the workflows:
 Self-hosted runners would add nothing here. In a public repository, GitHub-hosted runners are
 free, macOS included. A self-hosted runner on a public repository would also run the code of
 any fork's pull request.
+
+### Release
+
+[`release.yml`](.github/workflows/release.yml) runs on a tag such as `v1.2.3`, which only admins
+may create, and which nobody may move or delete afterwards:
+
+- **Tag on main:** the tag has three numbers, and its commit is on `main`.
+- **Test:** all of `test.yml`, so a release can only ship what passes CI.
+- **Android bundle,** in the `testing` environment, which holds the upload key: the AAB with
+  the tag's version and the run's number as its build number, signed, checked against the
+  upload key's certificate, and attested, so that `gh attestation verify` can tell which run
+  built a given file.
+- **Upload to Play's internal track:** four requests to the Play Developer API, with `curl`,
+  as a service account that the job reaches through Workload Identity Federation. No key for
+  it exists anywhere, and this job never sees the upload key.
+
+The same tag will build the iOS app for TestFlight (Stage 5). Nothing reaches production
+without a separate, approved promotion (Stage 6).
 
 ## Architecture
 

@@ -100,8 +100,9 @@ To see the app, install the Simulator build with `xcrun simctl install`, or the 
 - **GitHub's API allows 60 unauthenticated requests an hour per IP address.** That count is
   shared with everything else on the same address, `curl` during development included. A refresh
   in the app costs two.
-- **`release.yml` doesn't exist before Stage 4.** The API's 404 for it is treated as "no release
-  yet", not as an error.
+- **A repository without `release.yml` has no release.** The API's 404 for the workflow, as
+  before Stage 4 or in a fork that dropped the file, is treated as "no release yet", not as an
+  error.
 - **Never rename `release.yml`.** Its `run_number` is the build number on both platforms, and a
   renamed workflow starts counting from 1 again.
 - **A network that intercepts HTTPS breaks the live pipeline.** A captive portal, for example,
