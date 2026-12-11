@@ -165,9 +165,11 @@ Limit each repository's access to its own app as far as the stores allow. Play C
 a service account to one app, and Stage 3 does that. App Store Connect can't limit a team API
 key to particular apps: the key reaches every app of the team, so a leaked key could also upload
 builds for the other apps and change their records. Give each repository a key of its own, with
-the smallest role that works (App Manager with access to cloud-managed distribution
-certificates, rather than Admin), so that one can be revoked without breaking the others. Keep
-it in an environment that only release tags can deploy from.
+the smallest role that works, so that one can be revoked without breaking the others. Keep it in
+an environment that only release tags can deploy from. This repository's key is an App Manager
+key rather than Admin. Apple doesn't document whether App Manager may sign with cloud-managed
+certificates, and a key, unlike a user, has no option to allow it; Stage 5 of
+[TODO.md](../TODO.md) finds out.
 
 ## Security settings
 

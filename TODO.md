@@ -78,8 +78,15 @@ secret and variable names below are proposals that Stages 4 and 5 will settle.
       the iOS icons (default, dark and tinted), Android's adaptive icon with its monochrome
       layer, and Play's 512 × 512 icon and 1024 × 500 feature graphic. What is where:
       [brand/README.md](brand/README.md).
-- [ ] Screenshots for both stores, after Stages 4 and 5: builds installed from TestFlight and
-      the internal track show the whole build passport.
+- [ ] Screenshots for both stores, after Stages 4 and 5, so the build passport shows a real
+      release:
+  - Play: a build installed from the internal track, on an Android phone or the emulator.
+  - App Store: there is no iPhone, and the iPad mini can't take iPhone-sized screenshots. So a
+    Release build in the iPhone 17 Pro Simulator (1206 × 2622), given a real release run's
+    values through the `GITHUB_*` variables. Only the install channel differs from a TestFlight
+    build. Deposplit's screenshots found that the required slot, *iPhone with Dynamic Island
+    (medium display)*, refuses 1320 × 2868, and that Apple refuses an alpha channel, which
+    `simctl` screenshots have, so make them opaque before uploading.
 
 **Keys and Google Cloud, right away:**
 
@@ -130,8 +137,8 @@ holds exists.
         `GCP_SERVICE_ACCOUNT` (`play-testing@seemycicd.iam.gserviceaccount.com`). Variables,
         not secrets: they only work from this repository's environment on a `v*` tag, and the
         logs show them in full.
-  - [ ] Secrets `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8_BASE64`, once the App Store Connect
-        API key exists.
+  - [x] Secrets `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8_BASE64` (11 December 2026), from
+        the App Store Connect API key below.
 - [x] Environment `production` (created on 9 December 2026): Paul as required reviewer, with
       self-review allowed (he starts promotions himself) and no bypass for administrators;
       deployments from tags `v*` only. Promoting signs nothing, so it holds no keystore.
@@ -198,27 +205,69 @@ holds exists.
 
 **Apple, before Stage 5** (team `2R4VM7C354`):
 
-- [ ] Register the explicit App ID `com.squeng.seemycicd`.
-- [ ] Create the App Store Connect record: name, primary language English (U.S.), as on Play,
-      bundle ID and SKU.
-- [ ] Pricing: free. Availability: **Switzerland only**.
-- [ ] Privacy policy URL and support URL: the app's page.
-- [ ] Answer App Privacy: probably "Data Not Collected", since the app only calls
-      `api.github.com` from the device and Squeng AG collects nothing. Recheck before
-      submitting.
-- [ ] Fill in the age rating questionnaire.
-- [ ] Create an App Store Connect API key for this repository alone, under *Users and Access* →
-      *Integrations*. Give it App Manager with access to cloud-managed distribution
-      certificates; Admin works too, but can do much more. A team key can't be limited to one
-      app, so it reaches the team's other apps
-      as well; a key of its own can at least be revoked without breaking theirs (see
-      [docs/adopting.md](docs/adopting.md#if-your-store-accounts-publish-other-apps-too)). Write
-      down the key ID and issuer ID, and keep the `.p8`, which can only be downloaded once.
-- [ ] Create a TestFlight internal testing group with automatic distribution.
+- [x] Register the explicit App ID `com.squeng.seemycicd` (11 December 2026, by hand, as
+      *SeeMyCICD*). No capabilities beyond In-App Purchase, which Apple turns on by default:
+      the app has no entitlements.
+- [x] Create the App Store Connect record (11 December 2026): iOS, name SeeMyCICD, primary
+      language English (U.S.), as on Play, bundle ID `com.squeng.seemycicd`, SKU
+      `SEEMYCICD-IOS`, full access. The **Apple ID is `6845942560`**, so the product page will
+      be `https://apps.apple.com/app/id6845942560`.
+- [x] *App Information* (11 December 2026):
+  - category **Developer Tools**, with **Education** as the secondary one (Play has no
+    developer category)
+  - content rights: the app accesses third-party content, GitHub's API answers about this
+    repository, and Squeng AG has the rights to it
+  - Apple's standard licence agreement
+- [x] Pricing and availability (11 December 2026): free (CHF 0.00, base country Switzerland),
+      available in **Switzerland only**, not in new countries automatically. Not on Apple
+      Silicon Macs or Apple Vision Pro, since the app is built for iPhone only and untested
+      there. No pre-orders.
+- [x] *App Privacy*, published on 11 December 2026: privacy policy URL
+      `https://www.squeng.com/seemycicd`, no privacy choices URL, and **Data Not Collected**.
+      In Apple's terms, data is collected when it leaves the device and the developer or its
+      partners can keep it beyond answering the request. Squeng AG receives nothing, and the
+      app's only requests go anonymously to GitHub's public API, the same answer as Play's
+      data safety form. Recheck before submitting.
+- [x] Age rating (11 December 2026): *No* or *None* to every question, including social media
+      feeds, location sharing and dating. Links open in Safari, which isn't unrestricted web
+      access, and the app's users create nothing. Apple calculated **4+**, with no age
+      category, no override and no age suitability URL.
+- [x] The version page (11 December 2026): support URL `https://www.squeng.com/seemycicd`, no
+      marketing URL, copyright `2026 Squeng AG`, and version **1.0.0**, which the first tag
+      `v1.0.0` gives the build. The texts, screenshots and App Review details come with the
+      product page.
+- [x] An App Store Connect API key for this repository alone (11 December 2026): the team key
+      *SeeMyCICD GitHub Actions* under *Users and Access* → *Integrations* → *App Store Connect
+      API*, with the role **App Manager**. It was the team's first key, so the Account Holder
+      first had to request API access for the team, which Apple granted at once.
+  - A team key can't be limited to one app, so it reaches the team's other apps as well; a key
+    of its own can at least be revoked without breaking theirs (see
+    [docs/adopting.md](docs/adopting.md#if-your-store-accounts-publish-other-apps-too)).
+  - Apple doesn't say whether an App Manager key may sign with cloud-managed certificates, and
+    a key, unlike a user, has no option for it. Stage 5 finds out (below).
+  - The `.p8`, which Apple lets you download once only, exists in two places: the `testing`
+    environment and one backup in a password manager, next to the upload keystore's.
+- [x] A TestFlight internal testing group (11 December 2026): *Internal*, like Play's internal
+      track, with automatic distribution, so every build CI uploads reaches it. Its one tester
+      is Paul, whose test device is an iPad mini: iPadOS runs the iPhone-only app in its
+      compatibility mode.
 - [ ] The product page: subtitle, description, keywords and the screenshots. The icon comes with
       the build.
 
 ## Stage 4: the Android release lane (Claude)
+
+- [ ] Before the first build reaches a store, keep runs from forks out of the live pipeline
+      (decided on 11 December 2026). A pull request from a fork starts a run in this
+      repository, even one still waiting for approval, and the app shows each run's title and
+      branch (`PassportPresenter.runRow`). So a stranger's pull-request title or branch name
+      would reach every user's screen. App Review could treat that as user-generated content
+      without moderation (guideline 1.2), and it would contradict the age rating's "no".
+  - In `GitHubPipelineFeed.recentRuns`, keep only runs whose `head_repository.id` equals
+    `repository.id`. Pull requests from this repository's own branches, Dependabot's
+    included, stay.
+  - Ask GitHub for more runs than `limit` and keep the first `limit` that remain, so forks
+    don't shorten the list. That still costs a single request.
+  - A test with a fork's run in the response.
 
 - [ ] `androidApp/build.gradle.kts`:
   - `versionName` and `versionCode` from `-Pseemycicd.versionName` and `-Pseemycicd.buildNumber`
@@ -253,9 +302,12 @@ holds exists.
     signing, team `2R4VM7C354`
 - [ ] Attest the IPA, then upload it: `xcrun altool --upload-app` with the API key, or App Store
       Connect's build upload API if altool is gone.
-- [ ] Prove on the first run that cloud-managed signing works without a development certificate
-      on the runner. Fallback: manual signing with a distribution `.p12` and an App Store
-      provisioning profile in a temporary keychain.
+- [ ] Prove on the first run that cloud-managed signing works with the App Manager key and
+      without a development certificate on the runner. If Apple refuses (reportedly "Cloud
+      signing permission error"), revoke the key and choose between an Admin key and manual
+      signing: the App Manager key, plus a distribution `.p12` and an App Store provisioning
+      profile in a temporary keychain. Record the outcome in
+      [docs/adopting.md](docs/adopting.md#if-your-store-accounts-publish-other-apps-too).
 - [ ] Privacy manifest: App Store Connect rejects an upload that uses one of Apple's "required
       reason" APIs (file timestamps, system boot time, disk space, user defaults and others)
       without declaring why in a `PrivacyInfo.xcprivacy`. Check whether the app or Kotlin/Native's
