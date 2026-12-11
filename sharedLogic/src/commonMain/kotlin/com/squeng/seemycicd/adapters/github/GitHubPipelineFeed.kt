@@ -50,14 +50,22 @@ class GitHubPipelineFeed(
         }
     }
 
-    override suspend fun recentRuns(repository: String, limit: Int): List<WorkflowRun> =
-        runs("$apiUrl/repos/$repository/actions/runs?per_page=$limit")
+    /** Asks for more runs than [limit], so that the runs left out don't shorten the list. */
+    override suspend fun recentRuns(repository: String, limit: Int): List<WorkflowRun> {
+        val perPage = (limit * HEADROOM).coerceAtMost(MAX_PER_PAGE)
+        return runs("$apiUrl/repos/$repository/actions/runs?per_page=$perPage") { all ->
+            all.filter(WorkflowRunDto::isTitledByThisRepository).take(limit)
+        }
+    }
 
     override suspend fun latestSuccessfulRun(repository: String, workflowFile: String): WorkflowRun? =
         runs("$apiUrl/repos/$repository/actions/workflows/$workflowFile/runs?status=success&per_page=1")
             .firstOrNull()
 
-    private suspend fun runs(url: String): List<WorkflowRun> {
+    private suspend fun runs(
+        url: String,
+        select: (List<WorkflowRunDto>) -> List<WorkflowRunDto> = { it },
+    ): List<WorkflowRun> {
         val response = guarded(PipelineError::Unreachable) { client.get(url) }
         when {
             // No such repository, or no such workflow yet: release.yml, for example, exists only
@@ -69,14 +77,43 @@ class GitHubPipelineFeed(
                 throw PipelineUnavailable(PipelineError.HttpFailure(response.status.value))
         }
         return guarded(PipelineError::Malformed) {
-            response.body<WorkflowRunsResponse>().workflowRuns.map { it.toDomain() }
+            select(response.body<WorkflowRunsResponse>().workflowRuns).map { it.toDomain() }
         }
     }
 
     private companion object {
         const val API_VERSION = "2022-11-28"
+
+        /** Three times the runs asked for leaves room for a fork's pull request with a few pushes. */
+        const val HEADROOM = 3
+
+        /** GitHub's largest page. */
+        const val MAX_PER_PAGE = 100
     }
 }
+
+/**
+ * Whether the run's title and branch name come from this repository's own people. The app
+ * shows both, so a stranger's words would reach every user's screen.
+ *
+ * - A pull request from a fork runs here, even before anyone approves it, but its code, title
+ *   and branch come from the fork.
+ * - Some events run on this repository's own code, yet take their title from whoever opened
+ *   an issue, a discussion or a pull request, or commented on one. No workflow here listens
+ *   to them, but a workflow added later might.
+ *
+ * A run that doesn't say where its code comes from is left out as well.
+ */
+internal fun WorkflowRunDto.isTitledByThisRepository(): Boolean =
+    repository != null && headRepository?.id == repository.id && event !in EVENTS_TITLED_BY_ANYONE
+
+private val EVENTS_TITLED_BY_ANYONE = setOf(
+    "pull_request_target",
+    "issues",
+    "issue_comment",
+    "discussion",
+    "discussion_comment",
+)
 
 /** Runs [block], turning any failure but cancellation into a [PipelineUnavailable]. */
 private inline fun <T> guarded(error: (String?) -> PipelineError, block: () -> T): T = try {

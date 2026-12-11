@@ -263,10 +263,10 @@ holds exists.
 
 ## Stage 4: the Android release lane (Claude)
 
-- [ ] Before the first build reaches a store, keep runs from forks out of the live pipeline
-      (decided on 11 December 2026). A pull request from a fork starts a run in this
-      repository, even one still waiting for approval, and the app shows each run's title and
-      branch (`PassportPresenter.runRow`). So a stranger's pull-request title or branch name
+- [x] Before the first build reaches a store, keep runs from forks out of the live pipeline
+      (decided and done on 11 December 2026; see [docs/code.md](docs/code.md)). A pull request
+      from a fork starts a run in this repository, even one still waiting for approval, and the
+      app shows each run's title and branch (`PassportPresenter.runRow`). So a stranger's pull-request title or branch name
       would reach every user's screen. App Review could treat that as user-generated content
       without moderation (guideline 1.2), and it would contradict the age rating's "no".
   - In `GitHubPipelineFeed.recentRuns`, keep only runs whose `head_repository.id` equals
@@ -275,15 +275,21 @@ holds exists.
   - Ask GitHub for more runs than `limit` and keep the first `limit` that remain, so forks
     don't shorten the list. That still costs a single request.
   - A test with a fork's run in the response.
+  - Done the same way for events that run on this repository's code but take their title from
+    whoever opened an issue, a discussion or a pull request (`pull_request_target`), or
+    commented on one. No workflow listens to them yet.
 
-- [ ] `androidApp/build.gradle.kts`:
+- [x] `androidApp/build.gradle.kts` (11 December 2026; see
+      [docs/code.md](docs/code.md#the-android-release-build)):
   - `versionName` and `versionCode` from `-Pseemycicd.versionName` and `-Pseemycicd.buildNumber`
-  - a release `signingConfig` that exists only when the upload key's variables are set
+  - a release `signingConfig` that exists only when the upload key's variables are set:
+    `ANDROID_UPLOAD_KEYSTORE_PATH`, `ANDROID_UPLOAD_KEYSTORE_PASSWORD` and
+    `ANDROID_UPLOAD_KEY_ALIAS`
   - R8 for the release build (`isMinifyEnabled = true`, `isShrinkResources = true`), which
     makes the app smaller and harder to take apart. R8 can break code that relies on
-    reflection, kotlinx.serialization and Ktor among them, so install the release build on a
-    device and check every section before the first upload. Keep the mapping file as an
-    artifact, and upload it to Play for readable crash reports.
+    reflection, kotlinx.serialization and Ktor among them. Checked with a build signed by a
+    throwaway key: R8 reported no missing rules, and on an Android 16 phone every section
+    worked, the live pipeline included.
 - [ ] Gradle Play Publisher (`com.github.triplet.play`, 4.1.2 in December 2026). Check that it
       works with AGP 9.5, and that it accepts Application Default Credentials, i.e. Workload
       Identity Federation. Fallback: a service account's JSON key as a `testing` secret.
@@ -293,6 +299,12 @@ holds exists.
   - Then an `android` job in environment `testing`, with caches off: `bundleRelease`, upload to
     the internal track, `actions/attest-build-provenance` on the AAB, and the AAB kept as an
     artifact.
+    - The keystore is decoded from `ANDROID_UPLOAD_KEYSTORE_BASE64` into `$RUNNER_TEMP`, and
+      the job passes its path, password and alias as the environment variables above.
+    - No configuration cache: it would store the signing config's password with the task
+      graph.
+    - The mapping file goes to Play with the bundle, for readable crash reports, and is kept as
+      an artifact as well.
 - [ ] Play's API can't upload an app's very first bundle. Upload the AAB from the first run's
       artifact by hand, so even the first upload is a CI build.
 - [ ] Check:

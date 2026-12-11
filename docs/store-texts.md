@@ -18,8 +18,9 @@ waits for the screenshots.
     platforms' `PlatformFacts`)
   - a release's build number is its `release.yml` run number
   - *How it got here*: the install channels and their notes (`channelName`, `channelNote`)
-  - *Live pipeline*: the ten newest runs (`SeeMyCicd.RECENT_RUNS`), the app's own run
-    highlighted, and whether a newer release was uploaded (`UpdateStatus`)
+  - *Live pipeline*: the ten newest runs (`SeeMyCicd.RECENT_RUNS`), without those a stranger
+    can title (`isTitledByThisRepository`), the app's own run highlighted, and whether a newer
+    release was uploaded (`UpdateStatus`)
   - pull to refresh on both platforms, and links that open in the browser
   - two requests per refresh, against GitHub's 60 an hour without signing in
   - no account, no ads, no tracking, nothing collected: the same as the stores' privacy answers

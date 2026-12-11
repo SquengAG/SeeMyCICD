@@ -28,4 +28,13 @@ internal data class WorkflowRunDto(
     val path: String = "",
     @SerialName("created_at") val createdAt: String,
     @SerialName("html_url") val htmlUrl: String,
+    /** The repository the run belongs to. */
+    val repository: RepositoryDto? = null,
+    /** The repository the run's code comes from: a fork, for a fork's pull request. */
+    @SerialName("head_repository") val headRepository: RepositoryDto? = null,
+)
+
+@Serializable
+internal data class RepositoryDto(
+    val id: Long,
 )

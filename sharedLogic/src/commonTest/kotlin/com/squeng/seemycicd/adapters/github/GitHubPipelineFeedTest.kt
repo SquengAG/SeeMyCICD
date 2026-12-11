@@ -37,7 +37,7 @@ class GitHubPipelineFeedTest {
     fun readsTheRecentRuns() = runTest {
         val runs = feed { respond(RUNS, HttpStatusCode.OK, json) }.recentRuns("SquengAG/SeeMyCICD", 10)
 
-        assertEquals("https://api.example/repos/SquengAG/SeeMyCICD/actions/runs?per_page=10", requests.single().url.toString())
+        assertEquals("https://api.example/repos/SquengAG/SeeMyCICD/actions/runs?per_page=30", requests.single().url.toString())
         assertEquals(2, runs.size)
         with(runs.first()) {
             assertEquals(20000000002, id)
@@ -51,6 +51,49 @@ class GitHubPipelineFeedTest {
         }
         assertEquals(RunState.SUCCEEDED, runs[1].state)
         assertEquals("test.yml", runs[1].workflowFile)
+    }
+
+    @Test
+    fun leavesOutAForksPullRequestButStillFillsTheList() = runTest {
+        val runs = feed {
+            respond(runs(run(4), run(3, event = "pull_request", headRepositoryId = FORK), run(2), run(1)), HttpStatusCode.OK, json)
+        }.recentRuns("SquengAG/SeeMyCICD", 2)
+
+        assertEquals("https://api.example/repos/SquengAG/SeeMyCICD/actions/runs?per_page=6", requests.single().url.toString())
+        assertEquals(listOf(4L, 2L), runs.map { it.id })
+    }
+
+    @Test
+    fun keepsPullRequestsFromItsOwnBranches() = runTest {
+        val runs = feed { respond(runs(run(1, event = "pull_request")), HttpStatusCode.OK, json) }
+            .recentRuns("SquengAG/SeeMyCICD", 10)
+
+        assertEquals(listOf(1L), runs.map { it.id })
+    }
+
+    @Test
+    fun leavesOutRunsThatAnyoneCanTitle() = runTest {
+        val strangers = listOf("pull_request_target", "issues", "issue_comment", "discussion", "discussion_comment")
+        val runs = feed {
+            respond(runs(*strangers.mapIndexed { i, event -> run(10L + i, event = event) }.toTypedArray(), run(1)), HttpStatusCode.OK, json)
+        }.recentRuns("SquengAG/SeeMyCICD", 10)
+
+        assertEquals(listOf(1L), runs.map { it.id })
+    }
+
+    @Test
+    fun leavesOutARunThatDoesNotSayWhereItsCodeComesFrom() = runTest {
+        val runs = feed { respond(runs(run(2, headRepositoryId = null), run(1)), HttpStatusCode.OK, json) }
+            .recentRuns("SquengAG/SeeMyCICD", 10)
+
+        assertEquals(listOf(1L), runs.map { it.id })
+    }
+
+    @Test
+    fun neverAsksForMoreThanAPage() = runTest {
+        feed { respond(runs(run(1)), HttpStatusCode.OK, json) }.recentRuns("SquengAG/SeeMyCICD", 50)
+
+        assertEquals("https://api.example/repos/SquengAG/SeeMyCICD/actions/runs?per_page=100", requests.single().url.toString())
     }
 
     @Test
@@ -143,6 +186,28 @@ class GitHubPipelineFeedTest {
     }
 
     private companion object {
+        const val OWN = 1488347119L
+        const val FORK = 999L
+
+        fun runs(vararg runs: String) =
+            """{ "total_count": ${runs.size}, "workflow_runs": [${runs.joinToString(",")}] }"""
+
+        /** A completed run of test.yml in repository [OWN], whose code comes from [headRepositoryId]. */
+        fun run(id: Long, event: String = "push", headRepositoryId: Long? = OWN): String {
+            val headRepository = headRepositoryId?.let { """"head_repository": { "id": $it },""" }.orEmpty()
+            return """
+            {
+              "id": $id, "name": "Test", "display_title": "run $id", "run_number": $id, "event": "$event",
+              "status": "completed", "conclusion": "success", "head_branch": "main",
+              "head_sha": "6973eca0123456789abcdef0123456789abcdef0", "path": ".github/workflows/test.yml",
+              "created_at": "2026-12-08T09:00:00Z",
+              "html_url": "https://github.com/SquengAG/SeeMyCICD/actions/runs/$id",
+              $headRepository
+              "repository": { "id": $OWN }
+            }
+            """
+        }
+
         // Trimmed from a real response of GET /repos/{owner}/{repo}/actions/runs.
         const val RUNS = """
         {
@@ -162,7 +227,8 @@ class GitHubPipelineFeedTest {
               "path": ".github/workflows/release.yml",
               "created_at": "2026-12-08T10:00:00Z",
               "html_url": "https://github.com/SquengAG/SeeMyCICD/actions/runs/20000000002",
-              "repository": { "full_name": "SquengAG/SeeMyCICD" }
+              "repository": { "id": 1488347119, "full_name": "SquengAG/SeeMyCICD" },
+              "head_repository": { "id": 1488347119, "full_name": "SquengAG/SeeMyCICD" }
             },
             {
               "id": 20000000001,
@@ -176,7 +242,9 @@ class GitHubPipelineFeedTest {
               "head_sha": "6973eca0123456789abcdef0123456789abcdef0",
               "path": ".github/workflows/test.yml",
               "created_at": "2026-12-08T09:00:00Z",
-              "html_url": "https://github.com/SquengAG/SeeMyCICD/actions/runs/20000000001"
+              "html_url": "https://github.com/SquengAG/SeeMyCICD/actions/runs/20000000001",
+              "repository": { "id": 1488347119, "full_name": "SquengAG/SeeMyCICD" },
+              "head_repository": { "id": 1488347119, "full_name": "SquengAG/SeeMyCICD" }
             }
           ]
         }

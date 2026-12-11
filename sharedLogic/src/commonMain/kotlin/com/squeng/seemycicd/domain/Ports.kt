@@ -19,7 +19,10 @@ fun interface InstallSourceLookup {
 
 /** The repository's workflow runs. Throws [PipelineUnavailable] when it can't deliver. */
 interface PipelineFeed {
-    /** The newest runs of all workflows, newest first. */
+    /**
+     * The newest runs of all workflows, newest first, up to [limit]. Leaves out runs whose title
+     * or branch name a stranger may have written, such as those of a fork's pull request.
+     */
     suspend fun recentRuns(repository: String, limit: Int): List<WorkflowRun>
 
     /** The newest successful run of one workflow, or `null` if there is none (or no such workflow). */

@@ -12,10 +12,7 @@
 #   public *;
 #}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
-
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Line numbers, so that a crash's stack trace in Play Console, deobfuscated with the mapping
+# file, points at the line. The source file names stay hidden.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile

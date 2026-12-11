@@ -106,7 +106,9 @@ To see the app, install the Simulator build with `xcrun simctl install`, or the 
   renamed workflow starts counting from 1 again.
 - **A network that intercepts HTTPS breaks the live pipeline.** A captive portal, for example,
   answers with the wrong certificate. The app then shows the certificate error in the section's
-  note. That isn't a bug.
+  note. That isn't a bug. A lossy network makes it time out after 15 seconds instead ("Request
+  timeout has expired"). On 2026-12-11 a guest Wi-Fi did that to the first R8 build, which
+  worked as soon as the phone switched networks.
 - **`dependency-submission.yml` fails with "The Dependency graph is disabled for this
   repository"** until the dependency graph is turned on in the repository's settings. That's
   a setting, not a workflow problem, although the repository is public.

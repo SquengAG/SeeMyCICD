@@ -91,9 +91,22 @@ in the iOS framework.
 - Ktor 3 with kotlinx.serialization. The engine is passed in: OkHttp on Android, Darwin
   (`NSURLSession`) on iOS, `MockEngine` in tests.
 - Two requests per refresh:
-  - `GET /repos/{repo}/actions/runs?per_page=10` for the recent runs
+  - `GET /repos/{repo}/actions/runs?per_page=30` for the recent runs, of which the app shows ten
   - `GET /repos/{repo}/actions/workflows/release.yml/runs?status=success&per_page=1` for the
     newest release
+- **Only runs this repository's own people can title.** The app shows each run's title and
+  branch, so a stranger's words would reach every user's screen. App Review could see that as
+  user-generated content without moderation (Guideline 1.2), and the age rating says there is
+  none. So `isTitledByThisRepository()` leaves out:
+  - runs whose `head_repository` differs from their `repository`: a fork's pull request runs
+    here even before anyone approves it, with the fork's title and branch
+  - runs of `pull_request_target`, `issues`, `issue_comment`, `discussion` and
+    `discussion_comment`, which run on this repository's code but take their title from
+    whoever opened or commented. No workflow here listens to them yet.
+  - runs that don't say where their code comes from
+
+  Asking for three times the runs keeps the list at ten when some are left out. Pull requests
+  from the repository's own branches, Dependabot's included, still show.
 - Headers: `Accept: application/vnd.github+json` and `X-GitHub-Api-Version: 2022-11-28`. Also
   a `User-Agent`, without which GitHub refuses requests.
 - `expectSuccess = false` and a 15-second request timeout. The adapter maps responses itself:
@@ -227,6 +240,38 @@ What shaped the Kotlin API that Swift sees:
   Kotlin calls it on the main thread, which holds because Swift calls the suspend functions there
   and nothing in `sharedLogic` switches threads. Calling the presenter's suspend functions from
   SwiftUI needed no change.
+
+## The Android release build
+
+`androidApp/build.gradle.kts` turns a release run's facts into the bundle:
+
+- **Version and build number:** `-Pseemycicd.versionName` and `-Pseemycicd.buildNumber`, which
+  only `release.yml` passes: the tag without its `v`, and its own run number, which the iOS
+  build gets too. Without them, `1.0` and `1`, the same defaults as `Config.xcconfig`. A build
+  number that isn't a positive whole number stops the build.
+- **Signing:** the `upload` signing config exists only when `ANDROID_UPLOAD_KEYSTORE_PATH` is
+  set, with `ANDROID_UPLOAD_KEYSTORE_PASSWORD` and `ANDROID_UPLOAD_KEY_ALIAS`. Only
+  `release.yml`'s job in the `testing` environment has them. Everywhere else, `bundleRelease`
+  produces an unsigned bundle, which Play refuses, so no other build can be uploaded by mistake.
+  The keystore is PKCS12, with one password for the keystore and the key.
+- **R8** shrinks and obfuscates the release build, resources included. There are no keep rules
+  of our own: kotlinx.serialization, Ktor, OkHttp and kotlinx.coroutines ship theirs, and R8
+  reported no missing rules. `proguard-rules.pro` only keeps line numbers, so that crash
+  reports read well once Play deobfuscates them with the mapping file. On 11 December 2026 a
+  release build showed all three sections on an Android 16 phone, the live pipeline included.
+
+To check a release build locally, sign it with a throwaway key, never the upload key:
+
+```shell
+keytool -genkeypair -keystore <scratch>/throwaway.p12 -storetype pkcs12 -alias upload \
+  -keyalg RSA -keysize 2048 -validity 2 -storepass throwaway -dname 'CN=Throwaway'
+ANDROID_UPLOAD_KEYSTORE_PATH=<scratch>/throwaway.p12 ANDROID_UPLOAD_KEYSTORE_PASSWORD=throwaway \
+  ANDROID_UPLOAD_KEY_ALIAS=upload ./gradlew :androidApp:assembleRelease \
+  -Pseemycicd.versionName=1.0.0 -Pseemycicd.buildNumber=7
+```
+
+A device with the debug build needs `adb uninstall com.squeng.seemycicd` first, because the two
+builds are signed with different keys.
 
 ## Tests
 
