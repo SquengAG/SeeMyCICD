@@ -10,6 +10,7 @@ ways:
 
 After those come [the security settings](#security-settings),
 [how to read Scorecard's score](#reading-scorecards-score),
+[the first release](#the-first-release),
 [the differences a private repository makes](#if-the-repository-is-private),
 [when to run jobs on your own or rented hardware](#self-hosted-and-third-party-runners), and
 [what this project leaves out on purpose](#left-out-on-purpose).
@@ -118,7 +119,7 @@ Copy `.github/` and `SECURITY.md`:
 - `SECURITY.md`: how to report a vulnerability. Rewrite it for your app (see below).
 - the signing patterns at the end of `.gitignore` (`*.jks`, `*.keystore`, `*.p8`, `*.p12`,
   `*.mobileprovision`), so an upload keystore or an App Store Connect key can't be committed
-  by accident
+  by accident, and the two after them (`*.aab`, `*.apk`), for bundles downloaded from a run
 
 **Choose the reporting channel by what's at stake.** This project accepts public issues for the
 apps, which have no accounts and no personal data. It asks for private reports only about the
@@ -153,6 +154,10 @@ Keep the safeguards:
 - `persist-credentials: false` on every checkout, and `contents: read` unless a job needs more.
 - Concurrency groups that include the event name.
 - The zizmor job.
+- `uses: $/.github/workflows/test.yml` where a workflow calls one of the repository's own, as
+  `release.yml` does: `$/` is the repository at the commit that is running, so a release tests
+  its tag's own code. zizmor asks for it (its `self-repository` audit). GitHub Enterprise
+  Server doesn't support `$/`; there, `./.github/workflows/test.yml` does the same.
 - `scorecard.yml` as it is: Scorecard's API rejects published results from a workflow that has
   `env`, write permissions at the top, `run` steps or actions outside a short list in its job.
   The file's header lists the rules.
@@ -288,6 +293,10 @@ applies to all its rules, so that takes two, both under *New ruleset* → *New t
 The form pre-checks *Restrict deletions* and *Block force pushes*: untick them in the first
 ruleset, where admins could bypass them.
 
+When an admin pushes a tag, `git push` reports "Bypassed rule violations for refs/tags/v1.0.0:
+Cannot create ref due to creations being restricted." That's the first ruleset at work: it lets
+the admin through, and says so.
+
 A tag pushed by mistake therefore stays. The fix is the next version, never a moved tag, so
 every tag keeps pointing at the commit its build came from. The environments (`testing` and
 `production`) and the Workload Identity Federation provider accept only `v*` tags as well.
@@ -303,6 +312,42 @@ every tag keeps pointing at the commit its build came from. The environments (`t
 | Allow GitHub Actions to create and approve pull requests | Off | So that no workflow can approve its own changes |
 
 GitHub's defaults for a new repository are the last two; check them anyway.
+
+## The first release
+
+Play's API can't upload an app's very first bundle. So the first release takes a few clicks,
+and from the second on, a tag is all it takes:
+
+1. Push the first tag, such as `v1.0.0`. Its run tests, builds, signs and attests the bundle,
+   and skips the `play` job, because the repository variable `PLAY_UPLOADS` isn't set yet.
+2. Download the run's artifact, a zip with the AAB inside, and upload the AAB in Play Console
+   under *Test and release* → *Internal testing* → *Create new release*. Name the release as
+   `release.yml` will name the next ones, `1.0.0 (1)`, rather than Play's suggestion
+   `1 (1.0.0)`. Then roll it out, rather than leaving it a draft.
+3. Set the repository variable `PLAY_UPLOADS` to `true`.
+
+On the way, Play says a few things that sound worse than they are:
+
+- **No testers.** Create an email list on the track's *Testers* tab. Play doesn't email the
+  testers: copy the join link from the same tab and send it yourself.
+- **Native code without debug symbols.** Compose brings AndroidX's
+  `libandroidx.graphics.path.so`, which AndroidX ships without symbols. Unless the app has
+  native code of its own, there's nothing to upload. R8's mapping file is inside the bundle,
+  so Play can deobfuscate the app's own code without a separate upload.
+- **A temporary name.** Until Google has reviewed the app, testers see it in Play as
+  `<package name> (unreviewed)`. The app itself shows its own name.
+
+A device that has the app signed with another key, such as a local build, must uninstall it
+before installing from Play, and the other way round.
+
+Then check:
+
+- `gh attestation verify <the AAB> --repo <owner>/<repository>` accepts the downloaded AAB.
+- A build installed from Play shows its build number, commit and run, and "Google Play".
+- Play App Signing is on, and the package is registered for Android developer verification
+  (Play does both by itself). Neither shows on the app's dashboard: Play App Signing is on the
+  page that replaced *App integrity*, which links to it, and the verification is in the
+  account's settings, outside any app. [TODO.md](../TODO.md), Stage 3, has the paths.
 
 ## Reading Scorecard's score
 

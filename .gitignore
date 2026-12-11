@@ -24,3 +24,7 @@ node_modules/
 *.p8
 *.p12
 *.mobileprovision
+# Release builds downloaded from a run's artifacts, which belong there and on the stores. Gradle's
+# own outputs are under build/ anyway.
+*.aab
+*.apk

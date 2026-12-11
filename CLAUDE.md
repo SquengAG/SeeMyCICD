@@ -110,6 +110,11 @@ To see the app, install the Simulator build with `xcrun simctl install`, or the 
   note. That isn't a bug. A lossy network makes it time out after 15 seconds instead ("Request
   timeout has expired"). On 2026-12-11 a guest Wi-Fi did that to the first R8 build, which
   worked as soon as the phone switched networks.
+- **A phone can't hold two builds signed with different keys.** Android won't update an app
+  with a build signed by another key. So a debug build, or a release build signed locally with a
+  throwaway key, blocks the build from Play, and Play's blocks them. Uninstall first, which
+  also deletes the app's data. On 2026-12-11 a throwaway-signed release build had to go before
+  the first build from the internal track could be installed.
 - **`dependency-submission.yml` fails with "The Dependency graph is disabled for this
   repository"** until the dependency graph is turned on in the repository's settings. That's
   a setting, not a workflow problem, although the repository is public.
