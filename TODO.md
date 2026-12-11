@@ -81,6 +81,8 @@ secret and variable names below are proposals that Stages 4 and 5 will settle.
 - [ ] Screenshots for both stores, after Stages 4 and 5, so the build passport shows a real
       release:
   - Play: a build installed from the internal track, on an Android phone or the emulator.
+    Play takes phone screenshots only in 9:16, e.g. 1080 × 1920, which today's phones aren't,
+    so use an emulator with a 9:16 screen. Tablet and foldable screenshots are optional.
   - App Store: there is no iPhone, and the iPad mini can't take iPhone-sized screenshots. So a
     Release build in the iPhone 17 Pro Simulator (1206 × 2622), given a real release run's
     values through the `GITHUB_*` variables. Only the install channel differs from a TestFlight
@@ -172,7 +174,10 @@ holds exists.
       Play has no developer tools category), no tags; contact email `seemycicd@squeng.com`,
       website `https://www.squeng.com/seemycicd`, no phone number; external marketing on.
 - [ ] Main store listing: the name, a short description (80 characters at most) and a full one,
-      the icon and the feature graphic from `brand/play/`, and the screenshots.
+      the icon and the feature graphic from `brand/play/`, and the screenshots. Saved as a
+      draft on 11 December 2026 with the texts from [docs/store-texts.md](docs/store-texts.md),
+      the icon and the feature graphic. Only the screenshots are missing: at least two, from a
+      phone or a tablet.
 - [x] Complete *App content* (all eleven declarations saved on 10 December 2026):
   - privacy policy: `https://www.squeng.com/seemycicd`
   - ads: none
@@ -251,8 +256,10 @@ holds exists.
       track, with automatic distribution, so every build CI uploads reaches it. Its one tester
       is Paul, whose test device is an iPad mini: iPadOS runs the iPhone-only app in its
       compatibility mode.
-- [ ] The product page: subtitle, description, keywords and the screenshots. The icon comes with
-      the build.
+- [ ] The product page: subtitle, promotional text, description, keywords and the screenshots.
+      The icon comes with the build. The texts from [docs/store-texts.md](docs/store-texts.md)
+      were entered on 11 December 2026: the subtitle under *App Information*, the rest on the
+      version page. Only the screenshots are missing.
 
 ## Stage 4: the Android release lane (Claude)
 
