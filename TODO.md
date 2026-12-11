@@ -195,7 +195,20 @@ holds exists.
   - trader status: the developer account is a trader (Squeng AG, with the company's contact
     details only), and that applies to this app too. No terms of use: the app has neither
     accounts nor purchases, and Play would show the link worldwide.
-- [ ] Keep Play App Signing on (the default).
+- [x] Keep Play App Signing on (the default; checked on 11 December 2026). Play Console moved it:
+      *App-Integrität* now points to *Mit Google Play geschützt* (German Console labels), card
+      *Google Play Store-Schutz*, service *App-Signaturschlüssel schützen*.
+  - App signing key: Google's, created on 10 December 2026. Its certificate's SHA-256:
+    `2B:DC:70:7E:C9:2E:B9:6D:1A:BA:6E:CE:13:2A:67:B1:9B:9E:8F:23:21:D2:AB:9A:4C:1D:49:44:8F:DA:CD:7A`.
+  - The Console calls the key *Quantenbereit (Beta)*, with a classical and a post-quantum
+    part, and that is already in use: the APKs Play delivers carry that certificate as their
+    v3.0 signer, and, for Android 17 (API 37) and later only, a v3.2 *hybrid* signer with
+    two more certificates, one classical and one post-quantum. Plus Play's source stamp.
+  - Upload key: Play registered the key that signed the first upload, the bundle of release
+    run 1, whose certificate `release.yml` had checked (`11:47:20:33:…`).
+  - The card's one inactive service, *Installationen auf riskanten Geräten verhindern*, stays
+    off: it would hide the app from rooted phones and custom ROMs, and the app has no accounts,
+    purchases or secrets to protect.
 - [x] Invite both service accounts, with permissions for this app only (10 December 2026,
       *Users and permissions*, no account permissions, no expiry):
   - `play-testing`: *View app information (read-only)* and *Release apps to testing tracks*.
@@ -204,9 +217,18 @@ holds exists.
     links* to the production permission and won't let them be unticked. Publishing to
     production outweighs both, and only the `production` environment, behind Paul's approval,
     can use the account.
-- [ ] After the first upload (Stage 4), check on the home page that `com.squeng.seemycicd` shows
-      as registered for Android developer verification, which ties the package name and the
-      signing key to Squeng AG.
+- [x] After the first upload (Stage 4), check that `com.squeng.seemycicd` is registered for
+      Android developer verification, which ties the package name and the signing keys to
+      Squeng AG (checked on 11 December 2026). It's not on the home page or the app's
+      dashboard, and Play Console has no search: it's under *Konto verwalten* →
+      *Identitätsbestätigung für Android-Entwickler* (German Console labels).
+  - The package is *Registriert* since 10 December 2026, the day the app was created. Play did
+    that by itself.
+  - Three keys, each *Bestätigt*: exactly the three certificates on the APKs Play delivers
+    (above), `2B:DC:70:7E…` (v3.0) and the hybrid pair `40:74:9B:0C…` (classical) and
+    `83:A2:63:73…` (post-quantum). The upload key isn't among them, and needn't be: it signs
+    only what goes to Play, never what users install.
+  - A key that signs the app outside Play would have to be registered there too.
 
 **Apple, before Stage 5** (team `2R4VM7C354`):
 
@@ -331,19 +353,48 @@ holds exists.
   - Checked before the first tag: zizmor (pedantic) and shellcheck find nothing, and the upload
     script ran against a local stand-in for the API, including a wrong version code and an
     unknown package.
-- [ ] The first tag, `v1.0.0`, created by Paul. Its `play` job is skipped.
-- [ ] Play's API can't upload an app's very first bundle. Download the artifact
-      `SeeMyCICD-aab` from that run and upload it by hand under *Test and release* → *Internal
-      testing*, so even the first upload is a CI build. Roll it out to internal testing,
-      rather than leaving it a draft: an app that has never had a release reportedly accepts
-      only draft releases through the API. Then accept Play App Signing, if Play asks.
-- [ ] Then set the repository variable `PLAY_UPLOADS` to `true` (*Settings* → *Secrets and
-      variables* → *Actions* → *Variables*). From the next tag on, `release.yml` uploads by
-      itself.
-- [ ] Check:
-  - A build installed from the internal track shows its build number, commit and Release run,
-    and "Google Play".
-  - `gh attestation verify` accepts the AAB.
+- [x] The first tag, `v1.0.0` on `72820c1`, created by Paul on 11 December 2026. Release run 1
+      ([48778307927](https://github.com/SquengAG/SeeMyCICD/actions/runs/48778307927)) passed:
+      the guard, all of `test.yml` through `$/`, and the signed, checked and attested AAB. Its
+      `play` job was skipped. GitHub reports "Bypassed rule violations" when an admin pushes a
+      tag: that is the creation ruleset, bypassed as intended.
+- [x] Play's API can't upload an app's very first bundle, so Paul uploaded the artifact
+      `SeeMyCICD-aab` from run 1 by hand under *Test and release* → *Internal testing*, and
+      published it there on 11 December 2026. Even the first upload is a CI build.
+  - Release name `1.0.0 (1)`, as `release.yml` names its releases (Play suggests `1 (1.0.0)`),
+    and the release notes `release.yml` would write: "Build 1 of 1.0.0, from commit 72820c1."
+  - Play's two warnings: no testers yet, fixed with an email list on the track's *Testers*
+    tab; and native code without debug symbols. The only native library is AndroidX's
+    `libandroidx.graphics.path.so`, which Compose brings along for four processor types and
+    which AndroidX ships without symbols, so there is nothing to upload. R8's mapping, inside
+    the bundle, covers the app's own code.
+  - A new install is 1.26 MB.
+  - Until the app has been reviewed, Play shows internal testers a temporary name,
+    `com.squeng.seemycicd (unreviewed)`, instead of SeeMyCICD. The dashboard says so.
+  - A phone with a build signed by another key, such as a local release build, must uninstall
+    it before installing from Play.
+- [x] Then set the repository variable `PLAY_UPLOADS` to `true` (*Settings* → *Secrets and
+      variables* → *Actions* → *Variables*; 11 December 2026). From the next tag on,
+      `release.yml` uploads by itself.
+- [x] Check:
+  - [x] A build installed from the internal track shows its build number, commit and Release
+        run, and "Google Play" (11 December 2026, on a Pixel 7a with Android 17): 1.0.0 (build
+        1), `72820c1` with the tag `v1.0.0`, *Release #1* from the job `android`, and *Installed
+        from: Google Play*. Android reports the installer `com.android.vending`, and the APKs
+        carry Play's signatures (above).
+  - [x] The AAB's attestation holds (11 December 2026). `gh attestation verify
+        SeeMyCICD-1.0.0-1.aab --repo SquengAG/SeeMyCICD` does it in one command; without `gh`:
+    - The zip downloaded from run 1 has the SHA-256 GitHub lists for the artifact, and the AAB
+      inside it has `9b17b47b…`, signed with the upload key.
+    - `GET /repos/SquengAG/SeeMyCICD/attestations/sha256:<the AAB's SHA-256>`, which needs no
+      sign-in for a public repository, returned one Sigstore bundle: SLSA provenance v1 for
+      `SeeMyCICD-1.0.0-1.aab`, from `release.yml` at `refs/tags/v1.0.0`, commit `72820c1`, run
+      48778307927.
+    - Sigstore's own client verified it: `sigstore verify github --bundle <bundle> --cert-identity
+      https://github.com/SquengAG/SeeMyCICD/.github/workflows/release.yml@refs/tags/v1.0.0
+      --repository SquengAG/SeeMyCICD --ref refs/tags/v1.0.0 --sha <commit> --trigger push
+      --name Release SeeMyCICD-1.0.0-1.aab` answered `OK`. A copy with one byte appended
+      failed: "in-toto statement has no subject for digest".
 
 ## Stage 5: the iOS release lane (Claude)
 
