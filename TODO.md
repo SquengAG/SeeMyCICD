@@ -123,9 +123,17 @@ secret and variable names below are proposals that Stages 4 and 5 will settle.
       tags, as the environments require.
   - [x] Each environment may impersonate its own service account, and nothing else: Workload
         Identity User (`roles/iam.workloadIdentityUser`) on `play-testing` for
-        `principal://iam.googleapis.com/projects/315246444048/locations/global/workloadIdentityPools/github/subject/repo:SquengAG/SeeMyCICD:environment:testing`,
+        `principal://iam.googleapis.com/projects/315246444048/locations/global/workloadIdentityPools/github/subject/repo:SquengAG@100080071/SeeMyCICD@1488347119:environment:testing`,
         and on `play-production` for the same with `environment:production`. No project-wide
         roles.
+    - The subject carries the owner's and the repository's IDs, because GitHub gives
+      repositories created after mid-2026 its immutable subject claims.
+      `GET /repos/SquengAG/SeeMyCICD/actions/oidc/customization/sub`, which needs no sign-in for
+      a public repository, shows the prefix: `"use_immutable_subject": true` and
+      `repo:SquengAG@100080071/SeeMyCICD@1488347119`.
+    - The bindings first named `repo:SquengAG/SeeMyCICD:environment:…`, which GitHub never
+      sends for this repository. Paul replaced them on 15 December 2026, after the first
+      automatic upload failed (Stage 4).
 
 **GitHub settings, right away.** Create the environments now, and add each secret once what it
 holds exists.
@@ -330,7 +338,7 @@ holds exists.
   - R8's mapping file travels inside the AAB
     (`BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map`), and Play reads it
     from there, so it needs no upload of its own.
-- [x] `release.yml`, on tags `v*` (written on 11 December 2026, not yet run):
+- [x] `release.yml`, on tags `v*` (written on 11 December 2026):
   - `guard`: the tag has the form `v1.2.3`, and its commit is on `main`.
   - `test`: calls `test.yml`, with GitHub's self-repository syntax `uses: $/…`, which runs it
     from the tag's own commit.
@@ -348,8 +356,9 @@ holds exists.
     note naming the build and the commit. If Play refuses, the log shows Play's reason.
     - It runs only once the repository variable `PLAY_UPLOADS` is `true` (below). Until then,
       it is skipped.
-    - The track's API name is unconfirmed: the Console says *Internal testing*, GPP and others
-      send `internal`, and Google's track table lists `qa`. The first upload will tell.
+    - The track's API name is `internal`, which the first automatic upload confirmed. The
+      Console says *Internal testing*, GPP and others send `internal`, and Google's track
+      table lists `qa`.
   - Checked before the first tag: zizmor (pedantic) and shellcheck find nothing, and the upload
     script ran against a local stand-in for the API, including a wrong version code and an
     unknown package.
@@ -395,6 +404,28 @@ holds exists.
       --repository SquengAG/SeeMyCICD --ref refs/tags/v1.0.0 --sha <commit> --trigger push
       --name Release SeeMyCICD-1.0.0-1.aab` answered `OK`. A copy with one byte appended
       failed: "in-toto statement has no subject for digest".
+- [x] The first automatic upload: `v1.0.1` on `ab83520`, tagged by Paul on 11 December 2026.
+      Release run 2 ([48790629943](https://github.com/SquengAG/SeeMyCICD/actions/runs/48790629943))
+      passed on 15 December 2026, in its fifth attempt. Each time, *Re-run failed jobs* ran only
+      what had failed. The run number, and with it the build number 2, stayed the same.
+  - Attempts 1 and 3 (11 December): `actions/attest` failed with "unexpected result from
+    transparency log" (HTTP 500). Sigstore's Rekor v1 log had hit a storage limit; see
+    [status.sigstore.dev](https://status.sigstore.dev). Attestation stays required, so we
+    waited for Sigstore's fix.
+  - Attempt 2 (11 December): Gradle reported "Plugin [id: 'org.jetbrains.compose', version:
+    '1.13.0'] was not found", although the Plugin Portal had it. A one-off.
+  - Attempt 4 (15 December): the bundle was built, signed and attested. Then
+    `google-github-actions/auth` failed with "Permission 'iam.serviceAccounts.getAccessToken'
+    denied": the Workload Identity User bindings named a subject that GitHub doesn't send for
+    this repository (Stage 3). Google's IAM Troubleshooter couldn't help ("principal not
+    found").
+  - Attempt 5 (15 December): the `play` job alone, with the bundle from attempt 4. Play
+    accepted it on the track `internal`.
+- [ ] Check:
+  - [ ] Play Console lists the release `1.0.1 (2)` on *Internal testing*, with the note "Build 2
+        of 1.0.1, from commit ab83520."
+  - [ ] The Pixel 7a updates from Play to 1.0.1 (build 2), and the app shows `ab83520` with the
+        tag `v1.0.1`, and *Release #2*.
 
 ## Stage 5: the iOS release lane (Claude)
 

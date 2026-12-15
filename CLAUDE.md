@@ -77,6 +77,14 @@ To see the app, install the Simulator build with `xcrun simctl install`, or the 
 - **A job "cancelled" after about 15 minutes with "The job was not acquired by Runner of type
   hosted" means GitHub had no runner to spare,** usually macOS arm64 ones. Re-run the failed
   jobs later. The workflow doesn't need changing.
+- **"unexpected result from transparency log" from `actions/attest` means Sigstore is in
+  trouble,** not the workflow. On 2026-12-11, Sigstore's Rekor v1 log refused uploads with HTTP
+  500 for hours. Check [status.sigstore.dev](https://status.sigstore.dev), wait for the fix,
+  then re-run the failed jobs. Don't make the attestation optional to get a release out.
+- **Gradle's "Plugin [id: …] was not found" can be a one-off.** On 2026-12-11, one release run
+  couldn't find `org.jetbrains.compose` 1.13.0, which the Plugin Portal had, and the next
+  attempt found it. If the plugin's version exists on the Plugin Portal, re-run the failed jobs
+  before changing the build.
 - **Android Studio can overwrite `iosApp/iosApp.xcodeproj/project.pbxproj`.** On 2026-12-08, its
   iOS support wrote back a copy it had read earlier, which undid `TARGETED_DEVICE_FAMILY = 1`
   and `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO`. After the iOS app has run from
@@ -105,6 +113,15 @@ To see the app, install the Simulator build with `xcrun simctl install`, or the 
   error.
 - **Never rename `release.yml`.** Its `run_number` is the build number on both platforms, and a
   renamed workflow starts counting from 1 again.
+- **GitHub's OIDC subject for this repository carries IDs:**
+  `repo:SquengAG@100080071/SeeMyCICD@1488347119:environment:testing`, not
+  `repo:SquengAG/SeeMyCICD:environment:testing`. GitHub gives repositories created after
+  mid-2026 immutable subject claims. A Google Cloud binding in the form with names only lets the
+  token exchange succeed and the impersonation fail with "Permission
+  'iam.serviceAccounts.getAccessToken' denied", and Google's IAM Troubleshooter only says
+  "principal not found". On 2026-12-15 that failed the first automatic upload.
+  `GET /repos/SquengAG/SeeMyCICD/actions/oidc/customization/sub` shows the prefix, without
+  signing in.
 - **A network that intercepts HTTPS breaks the live pipeline.** A captive portal, for example,
   answers with the wrong certificate. The app then shows the certificate error in the section's
   note. That isn't a bug. A lossy network makes it time out after 15 seconds instead ("Request

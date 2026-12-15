@@ -115,6 +115,16 @@ Copy `.github/` and `SECURITY.md`:
 - `workflows/scorecard.yml`: OpenSSF Scorecard
 - `workflows/release.yml`: the release lane, on tags `v*`. It needs the environments, the
   Google Cloud setup and the store accounts first (Stage 3 of [TODO.md](../TODO.md)).
+  - Before you grant an environment *Workload Identity User* on a service account, look up
+    the subject that your repository's jobs carry:
+    `GET /repos/<owner>/<repository>/actions/oidc/customization/sub`, which needs no sign-in for
+    a public repository. Repositories created after mid-2026 get GitHub's immutable subject
+    claims, with IDs, such as `repo:SquengAG@100080071/SeeMyCICD@1488347119:environment:testing`.
+    Older ones send `repo:<owner>/<repository>:environment:testing` unless they opt in.
+  - A binding with the wrong subject fails late and says little. Google accepts the GitHub
+    token, then refuses the service account's token with "Permission
+    'iam.serviceAccounts.getAccessToken' denied", and its IAM Troubleshooter answers "principal
+    not found".
 - `dependabot.yml`: version updates
 - `SECURITY.md`: how to report a vulnerability. Rewrite it for your app (see below).
 - the signing patterns at the end of `.gitignore` (`*.jks`, `*.keystore`, `*.p8`, `*.p12`,

@@ -55,7 +55,7 @@ flowchart TD
 | Dependency graph: [`dependency-submission.yml`](.github/workflows/dependency-submission.yml), so Dependabot alerts cover Gradle | push to `main` | ✅ |
 | Supply-chain rating: [`scorecard.yml`](.github/workflows/scorecard.yml), OpenSSF Scorecard | push to `main`, Mondays | ✅ |
 | The build passport app (see [Architecture](#architecture)) | | ✅ |
-| Release to Play's internal track: [`release.yml`](.github/workflows/release.yml); TestFlight in Stage 5 | tag `v*` | written, not yet run |
+| Release to Play's internal track: [`release.yml`](.github/workflows/release.yml); TestFlight in Stage 5 | tag `v*` | ✅ Android; iOS planned |
 | Promotion to production: `promote.yml` | manual, behind an approval | planned |
 
 The planned stages, and what has to be set up by hand for them, are in [TODO.md](TODO.md).
