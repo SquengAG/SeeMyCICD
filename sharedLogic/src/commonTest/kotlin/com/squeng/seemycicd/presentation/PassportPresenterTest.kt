@@ -27,11 +27,12 @@ class PassportPresenterTest {
         buildNumber: Long = 1,
         feed: FakePipelineFeed = FakePipelineFeed(),
         channel: InstallChannel = InstallChannel.GOOGLE_PLAY,
+        installDetail: String? = null,
     ) = PassportPresenter(
         SeeMyCicd(
             platform = FakePlatformFacts(buildNumber = buildNumber),
             provenance = provenance,
-            installSources = FakeInstallSources(channel),
+            installSources = FakeInstallSources(channel, installDetail),
             pipelineFeed = feed,
             fallbackRepository = "SquengAG/SeeMyCICD",
         ),
@@ -82,6 +83,16 @@ class PassportPresenterTest {
         val section = presenter(channel = InstallChannel.GOOGLE_PLAY).howItGotHere()
         assertEquals(PassportRow("Installed from", "Google Play"), section.rows.single())
         assertTrue(section.note!!.contains("can't tell"))
+    }
+
+    @Test
+    fun anUnknownInstallSourceSaysWhy() = runTest {
+        val section = presenter(
+            channel = InstallChannel.UNKNOWN,
+            installDetail = "StoreKit: SKInternalErrorDomain 13",
+        ).howItGotHere()
+        assertEquals(PassportRow("Installed from", "Unknown"), section.rows.single())
+        assertEquals("The system couldn't tell. (StoreKit: SKInternalErrorDomain 13)", section.note)
     }
 
     @Test

@@ -107,13 +107,14 @@ jobs:
         printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.p12"
     - name: Build and sign the bundle
       # Without the configuration cache, which would store the signing config's password along
-      # with the task graph.
+      # with the task graph. With --stacktrace, because this job downloads every plugin afresh,
+      # and "Plugin [id: …] was not found" (twice by December 2026) hides why without it.
       env:
         ANDROID_UPLOAD_KEYSTORE_PATH: ${{ runner.temp }}/upload.p12
         ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
         ANDROID_UPLOAD_KEY_ALIAS: ${{ vars.ANDROID_UPLOAD_KEY_ALIAS }}
       run: |
-        ./gradlew --no-configuration-cache --no-build-cache :androidApp:bundleRelease \
+        ./gradlew --no-configuration-cache --no-build-cache --stacktrace :androidApp:bundleRelease \
           -Pseemycicd.versionName="$VERSION" -Pseemycicd.buildNumber="$GITHUB_RUN_NUMBER"
     - name: Remove the upload key
       if: always()

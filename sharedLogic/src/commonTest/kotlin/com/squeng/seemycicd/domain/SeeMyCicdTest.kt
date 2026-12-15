@@ -103,8 +103,11 @@ class SeeMyCicdTest {
     }
 
     @Test
-    fun anInstallSourceThatFailsIsUnknown() = runTest {
+    fun anInstallSourceThatFailsIsUnknownAndSaysWhy() = runTest {
         val failing = InstallSourceLookup { error("no answer") }
-        assertEquals(InstallSource(InstallChannel.UNKNOWN), app(installSources = failing).installSource())
+        assertEquals(
+            InstallSource(InstallChannel.UNKNOWN, detail = "no answer"),
+            app(installSources = failing).installSource(),
+        )
     }
 }

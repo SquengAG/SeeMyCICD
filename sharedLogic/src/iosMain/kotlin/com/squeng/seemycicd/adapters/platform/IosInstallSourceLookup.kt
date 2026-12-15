@@ -12,12 +12,15 @@ import kotlin.coroutines.suspendCoroutine
  * adapter is therefore half Kotlin, half Swift.
  */
 interface StoreEnvironmentProbe {
-    /** Calls [completion] once, on the main thread. */
-    fun probe(completion: (InstallChannel) -> Unit)
+    /**
+     * Calls [completion] once, on the main thread, with the channel and, if StoreKit couldn't
+     * tell, why.
+     */
+    fun probe(completion: (InstallChannel, String?) -> Unit)
 }
 
 class IosInstallSourceLookup(private val probe: StoreEnvironmentProbe) : InstallSourceLookup {
     override suspend fun installSource(): InstallSource = suspendCoroutine { continuation ->
-        probe.probe { channel -> continuation.resume(InstallSource(channel)) }
+        probe.probe { channel, detail -> continuation.resume(InstallSource(channel, detail = detail)) }
     }
 }

@@ -81,10 +81,13 @@ To see the app, install the Simulator build with `xcrun simctl install`, or the 
   trouble,** not the workflow. On 2026-12-11, Sigstore's Rekor v1 log refused uploads with HTTP
   500 for hours. Check [status.sigstore.dev](https://status.sigstore.dev), wait for the fix,
   then re-run the failed jobs. Don't make the attestation optional to get a release out.
-- **Gradle's "Plugin [id: …] was not found" can be a one-off.** On 2026-12-11, one release run
-  couldn't find `org.jetbrains.compose` 1.13.0, which the Plugin Portal had, and the next
-  attempt found it. If the plugin's version exists on the Plugin Portal, re-run the failed jobs
-  before changing the build.
+- **Gradle's "Plugin [id: …] was not found" can be a one-off.** On 2026-12-11 and again on
+  2026-12-15, the release's Android job couldn't find `org.jetbrains.compose` 1.13.0, which
+  Maven Central and the Plugin Portal had, and the next attempt found it. Only that job has
+  failed this way: it builds without Gradle's cache, so it downloads every plugin, while the
+  test jobs restore theirs. If the plugin's version exists, re-run the failed jobs before
+  changing the build. The job now runs Gradle with `--stacktrace`, whose output names the
+  cause that the message hides.
 - **Android Studio can overwrite `iosApp/iosApp.xcodeproj/project.pbxproj`.** On 2026-12-08, its
   iOS support wrote back a copy it had read earlier, which undid `TARGETED_DEVICE_FAMILY = 1`
   and `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO`. After the iOS app has run from
@@ -96,7 +99,9 @@ To see the app, install the Simulator build with `xcrun simctl install`, or the 
   so `codeql.yml` analyses GitHub Actions and Swift only. Its header says how to add Kotlin back.
 - **CI pins `macos-26` with Xcode 26.6** (through `DEVELOPER_DIR`), because CodeQL's Swift
   support ends at Swift 6.3. Paul works locally with Xcode 27. When moving CI on, change
-  `test.yml`, `codeql.yml` and `release.yml`'s `ios` job together.
+  `test.yml`, `codeql.yml` and `release.yml`'s `ios` job together. The pin has a deadline:
+  from April 2027, App Store Connect takes only builds made with the iOS 27 SDK (warning
+  90725 on build 5). See TODO.md, *Later*.
 - **Kotlin called from Swift must not throw.** Swift only receives `CancellationException` from a
   suspend function; any other exception crashes the app. That's why `SeeMyCicd.pipeline()`
   returns a sealed `PipelineOverview` instead of throwing. Swift calls the suspend functions on the

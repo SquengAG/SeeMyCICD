@@ -87,7 +87,7 @@ class PassportPresenter(
         return PassportSection(
             title = "How it got here",
             rows = listOf(PassportRow("Installed from", channelName(source))),
-            note = channelNote(source.channel),
+            note = channelNote(source),
         )
     }
 
@@ -159,10 +159,6 @@ class PassportPresenter(
         is PipelineError.Malformed -> "GitHub's answer couldn't be read." + technical(error.detail)
     }
 
-    /** The exception's message, for whoever is debugging the pipeline. */
-    private fun technical(detail: String?): String =
-        detail?.takeIf { it.isNotBlank() }?.let { " (${it.take(200)})" } ?: ""
-
     private fun ago(then: Instant): String = ago(clock.now() - then)
 
     private fun inFuture(then: Instant): String {
@@ -200,7 +196,7 @@ internal fun channelName(source: InstallSource): String = when (source.channel) 
     InstallChannel.UNKNOWN -> "Unknown"
 }
 
-internal fun channelNote(channel: InstallChannel): String? = when (channel) {
+internal fun channelNote(source: InstallSource): String? = when (source.channel) {
     InstallChannel.LOCAL_DEVELOPMENT -> "Run straight from Android Studio or Xcode."
     InstallChannel.SIDELOADED ->
         "For example the debug APK that every run of test.yml keeps as an artifact."
@@ -210,5 +206,10 @@ internal fun channelNote(channel: InstallChannel): String? = when (channel) {
     InstallChannel.TESTFLIGHT ->
         "Promoting it to the App Store means submitting this very build to App Review."
     InstallChannel.APP_STORE -> "This very build went through TestFlight and App Review first."
-    InstallChannel.OTHER_INSTALLER, InstallChannel.UNKNOWN -> null
+    InstallChannel.OTHER_INSTALLER -> null
+    InstallChannel.UNKNOWN -> "The system couldn't tell." + technical(source.detail)
 }
+
+/** An error's message, for whoever is debugging. */
+internal fun technical(detail: String?): String =
+    detail?.takeIf { it.isNotBlank() }?.let { " (${it.take(200)})" } ?: ""

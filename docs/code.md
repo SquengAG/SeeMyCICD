@@ -175,7 +175,10 @@ in the iOS framework.
   `iosApp/iosApp/AppTransactionProbe.swift` implements. The probe takes a completion callback
   rather than being a suspend function, which is the simplest contract to implement from Swift.
   The Kotlin half wraps it in `suspendCoroutine`. On the Simulator, where `AppTransaction` fails
-  when the app wasn't launched from Xcode, the probe falls back to "development machine".
+  when the app wasn't launched from Xcode, the probe falls back to "development machine". On a
+  device, it passes on why StoreKit couldn't tell, e.g. `StoreKit: SKInternalErrorDomain 13`,
+  which *How it got here* shows in its note. The first TestFlight build only said "Unknown",
+  and finding the reason took the device's log in Console.app.
 
 ### Composition roots
 
@@ -226,8 +229,8 @@ What shaped the Kotlin API that Swift sees:
   crashes the app, unless the function declares it with `@Throws`. The functions Swift calls
   therefore return states and don't throw.
 - **Kotlin interfaces become Objective-C protocols,** which Swift classes can implement (see
-  `AppTransactionProbe`). A Kotlin function type such as `(InstallChannel) -> Unit` becomes a
-  Swift closure.
+  `AppTransactionProbe`). A Kotlin function type such as `(InstallChannel, String?) -> Unit`
+  becomes a Swift closure, `(InstallChannel, String?) -> Void`.
 - **Enum entries** become lower camel case: `TESTFLIGHT` is `.testflight`, and
   `LOCAL_DEVELOPMENT` is `.localDevelopment`.
 - **Objects** are reached through `.shared`: `IosComposition.shared.presenter(probe:)`.

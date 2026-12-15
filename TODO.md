@@ -534,10 +534,50 @@ holds exists.
       ([49506627460](https://github.com/SquengAG/SeeMyCICD/actions/runs/49506627460)) was
       cancelled during its tests, before any upload, so build number 4 stays unused. The tag
       stays too: nobody may move or delete one.
-- [ ] Then tag `v1.0.4` on the commit that signs by hand. Its run uploads the same build number
-      to both stores.
+- [x] Then tag `v1.0.4` on the commit that signs by hand (`704ce08`, 15 December 2026). Release
+      run 5 ([49528669009](https://github.com/SquengAG/SeeMyCICD/actions/runs/49528669009))
+      uploaded build 5 to both stores:
+  - iOS, in the first attempt: archived in 6 minutes, then signed, checked and attested within
+    15 seconds, and uploaded by altool in 2. The profile step printed `Profile "SeeMyCICD App
+    Store" (c8fd7033-d05d-43c2-a690-cc2ee18baf9f), valid until 2027-12-15T08:56:29Z.` App Store
+    Connect lists the upload 1.0.4 (5) as *Abgeschlossen*, and the build as testable for 90
+    days. It asked nothing about export compliance.
+  - Apple warned (90725) that build 5 used the iOS 26.5 SDK, and that from April 2027 uploads
+    need the iOS 27 SDK (*Later*).
+  - Android, in the second attempt: the first failed with Gradle's "Plugin [id:
+    'org.jetbrains.compose', version: '1.13.0'] was not found", like run 2 on 11 December
+    (CLAUDE.md). `release.yml` now runs that Gradle build with `--stacktrace`.
+  - After *Re-run failed jobs*, the run's page lists only the latest attempt's artifacts.
+    `SeeMyCICD-ipa` is on attempt 1's page
+    ([attempts/1](https://github.com/SquengAG/SeeMyCICD/actions/runs/49528669009/attempts/1)),
+    and the API lists all of them.
 - [ ] Check: the TestFlight build shows "TestFlight" and the same build number as Android's, and
       the IPA's attestation holds.
+  - [x] The same build number: 1.0.4 (5) on TestFlight, and Play accepted build 5 on the track
+        `internal`.
+  - [x] The IPA's attestation holds (15 December 2026), checked like the AAB's in Stage 4. The
+        artifact's zip has the SHA-256 GitHub lists (`47dafe78…`), and the IPA inside it,
+        `SeeMyCICD-1.0.4-5.ipa`, has `9682faf7…`.
+        `GET /repos/SquengAG/SeeMyCICD/attestations/sha256:<that>` returned one Sigstore bundle:
+        SLSA provenance v1 from `release.yml` at `refs/tags/v1.0.4`, commit `704ce08`, run
+        49528669009 attempt 1. `sigstore verify github` (identity
+        `…/release.yml@refs/tags/v1.0.4`, `--sha`, `--trigger push`, `--name Release`)
+        answered `OK`, and a copy with one byte appended failed.
+  - [ ] "Installed from: TestFlight". On Paul's iPad mini, build 5 from TestFlight shows its
+        version, commit, tag and *Release #5*, but *Installed from: Unknown*. The device's log
+        (Console.app, filtered on `SeeMyCICD`) says why:
+        - storekitd knew the app as a TestFlight app and asked for its app transaction with
+          `CreateAppTransactionRequest(accountRequirement: …required(signIn: false, …))`.
+        - 5 ms later, too soon for a request to Apple, the app got "Failed to fetch
+          AppTransaction: Error Domain=SKInternalErrorDomain Code=13 … UserInfo={storefront-
+          country-code=USA, client-environment-type=Sandbox}".
+        - Apple doesn't document the code. *Medien & Käufe* is signed in, with Switzerland, and
+          no sandbox account is signed in under *Entwicklung*. The app is new and this is its
+          first TestFlight build, so Apple's side is the likeliest cause. Try again on
+          16 December: close the app completely, then open it.
+        - The app said only "Unknown", because the probe dropped StoreKit's error.
+  - [ ] `v1.0.5` with the probe that passes StoreKit's error on: *How it got here* then says
+        "The system couldn't tell." and why, e.g. `StoreKit: SKInternalErrorDomain 13`.
 
 ## Stage 6: promotion (Claude, then Paul)
 
@@ -556,10 +596,10 @@ holds exists.
 
 ## Later
 
-- [ ] Before the Apple Distribution certificate and the App Store profile expire, a year after
-      their creation (Stage 5): a new CSR and certificate, a new profile with the same name,
-      both secrets replaced, then the old certificate revoked. The `ios` job stops with
-      "The profile expired" otherwise.
+- [ ] In November 2027, before the Apple Distribution certificate and the App Store profile
+      expire on 15 December 2027 (the profile at 08:56 UTC, Stage 5): a new CSR and
+      certificate, a new profile with the same name, both secrets replaced, then the old
+      certificate revoked. The `ios` job stops with "The profile expired" otherwise.
 - [ ] UI tests:
   - Compose UI tests with Robolectric or Roborazzi on the JVM
   - then an emulator, on KVM-enabled runners
@@ -582,7 +622,10 @@ holds exists.
       auto-triage rule then dismisses low-impact alerts about the build tools.
 - [ ] A link from the app to its build's attestation.
 - [ ] Add `java-kotlin` back to `codeql.yml` once CodeQL supports Kotlin 2.5.
-- [ ] Move CI to Xcode 27 once CodeQL supports Swift 6.4, or once Apple requires Xcode 27 for
-      uploads (expected in spring 2027).
+- [ ] Move CI to Xcode 27 before April 2027. From then, App Store Connect takes only builds made
+      with the iOS 27 SDK (warning 90725 on build 5, Stage 5). If CodeQL supports Xcode 27's
+      Swift by then, move `test.yml`, `codeql.yml` and the `ios` job together. If it doesn't
+      by March, split the pin: `release.yml` and `test.yml` on Xcode 27, `codeql.yml` alone on
+      26.6. Either way, check that `macos-26` has an Xcode 27, or move to the next image.
 - [ ] Optionally, rebuild `:sharedUI` with plain Jetpack Compose. It applies the Compose
       Multiplatform plugin for an Android-only target. That's scaffolding, so Paul's call.

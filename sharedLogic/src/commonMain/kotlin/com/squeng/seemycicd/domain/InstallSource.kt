@@ -25,4 +25,6 @@ data class InstallSource(
     val channel: InstallChannel,
     /** The installer's package name, where the platform tells. */
     val installer: String? = null,
+    /** Why the platform couldn't tell, for [InstallChannel.UNKNOWN]: the error, for debugging. */
+    val detail: String? = null,
 )

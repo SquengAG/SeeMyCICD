@@ -24,8 +24,11 @@ class FakePlatformFacts(
     override val toolchain: List<ToolchainFact> = listOf(ToolchainFact("Kotlin", "2.5.0")),
 ) : PlatformFacts
 
-class FakeInstallSources(private val channel: InstallChannel = InstallChannel.GOOGLE_PLAY) : InstallSourceLookup {
-    override suspend fun installSource(): InstallSource = InstallSource(channel)
+class FakeInstallSources(
+    private val channel: InstallChannel = InstallChannel.GOOGLE_PLAY,
+    private val detail: String? = null,
+) : InstallSourceLookup {
+    override suspend fun installSource(): InstallSource = InstallSource(channel, detail = detail)
 }
 
 class FakePipelineFeed(

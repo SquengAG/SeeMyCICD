@@ -11,19 +11,24 @@ import StoreKit
 /// run time that it is called on the main thread.
 @MainActor
 final class AppTransactionProbe: @preconcurrency StoreEnvironmentProbe {
-    func probe(completion: @escaping (InstallChannel) -> Void) {
+    func probe(completion: @escaping (InstallChannel, String?) -> Void) {
         Task {
-            completion(await Self.channel())
+            let (channel, detail) = await Self.channel()
+            completion(channel, detail)
         }
     }
 
-    private static func channel() async -> InstallChannel {
-        guard let result = try? await AppTransaction.shared else {
+    /// The channel, and why StoreKit couldn't tell if it's `.unknown`.
+    private static func channel() async -> (InstallChannel, String?) {
+        let result: VerificationResult<AppTransaction>
+        do {
+            result = try await AppTransaction.shared
+        } catch {
             #if targetEnvironment(simulator)
             // Launched outside Xcode, e.g. with simctl: still a development machine's build.
-            return .localDevelopment
+            return (.localDevelopment, nil)
             #else
-            return .unknown
+            return (.unknown, "StoreKit: " + describe(error))
             #endif
         }
         let transaction: AppTransaction
@@ -35,13 +40,34 @@ final class AppTransactionProbe: @preconcurrency StoreEnvironmentProbe {
         }
         switch transaction.environment {
         case .xcode:
-            return .localDevelopment
+            return (.localDevelopment, nil)
         case .sandbox:
-            return .testflight
+            return (.testflight, nil)
         case .production:
-            return .appStore
+            return (.appStore, nil)
         default:
-            return .unknown
+            return (.unknown, "StoreKit: environment " + transaction.environment.rawValue)
         }
+    }
+
+    /// StoreKit wraps what went wrong in a `StoreKitError`, which may carry the error underneath.
+    /// For the first TestFlight build, on 15 December 2026, the device's log showed
+    /// `SKInternalErrorDomain` 13, and the app only said "Unknown".
+    private static func describe(_ error: any Error) -> String {
+        if let storeKitError = error as? StoreKitError {
+            switch storeKitError {
+            case .systemError(let underlying):
+                return describe(underlying)
+            case .networkError(let urlError):
+                return "network error \(urlError.code.rawValue)"
+            default:
+                if let underlying = (storeKitError as NSError).userInfo[NSUnderlyingErrorKey] as? NSError {
+                    return "\(storeKitError), \(underlying.domain) \(underlying.code)"
+                }
+                return "\(storeKitError)"
+            }
+        }
+        let nsError = error as NSError
+        return "\(nsError.domain) \(nsError.code)"
     }
 }

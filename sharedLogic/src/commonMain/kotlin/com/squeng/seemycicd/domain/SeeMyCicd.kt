@@ -26,8 +26,8 @@ class SeeMyCicd(
         installSources.installSource()
     } catch (e: CancellationException) {
         throw e
-    } catch (_: Exception) {
-        InstallSource(InstallChannel.UNKNOWN)
+    } catch (e: Exception) {
+        InstallSource(InstallChannel.UNKNOWN, detail = e.message)
     }
 
     /** Never throws, apart from cancellation: the UIs, one of them in Swift, get a state to show. */
