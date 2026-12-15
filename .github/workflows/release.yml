@@ -6,8 +6,8 @@ name: Release
 # - test: test.yml, so a release can only ship a commit that passes it
 # - android: the signed AAB, attested and kept as an artifact
 # - play: the AAB to Play's internal track, through the Play Developer API
-# - ios: the IPA, signed in Apple's cloud, attested, kept as an artifact and uploaded to
-#   TestFlight
+# - ios: the IPA, archived unsigned, then signed, checked, attested, kept as an artifact and
+#   uploaded to TestFlight
 #
 # Never rename this file. Its run number is the build number, on Android and iOS alike, and a
 # renamed workflow would count from 1 again.
@@ -18,6 +18,12 @@ on:
 
 permissions:
   contents: read
+
+defaults:
+  run:
+    # Named, bash also stops when any command of a pipeline fails (-o pipefail). GitHub's
+    # default on Linux and macOS is a plain "bash -e", which only sees a pipeline's last command.
+    shell: bash
 
 concurrency:
   # One release at a time, and never cancelled halfway, which could leave an upload half done.
@@ -229,8 +235,8 @@ jobs:
     needs: [ guard, test ]
     # The image and Xcode as in test.yml, which this job's builds must match (CLAUDE.md).
     runs-on: macos-26
-    # The App Store Connect API key exists only in this environment, which deploys from v* tags
-    # only.
+    # The distribution certificate, the App Store profile and the App Store Connect API key exist
+    # only in this environment, which deploys from v* tags only.
     environment: testing
     timeout-minutes: 45
     permissions:
@@ -263,36 +269,76 @@ jobs:
         # restored from a cache either: Gradle downloads it.
         cache-disabled: true
     - name: Archive the app, unsigned
-      # Before the API key exists on this machine, so the build, with Gradle and its plugins,
-      # never sees it. The next steps sign the archive.
+      # Before any signing material exists on this machine, so the build, with Gradle and its
+      # plugins, never sees it. The export below signs the archive.
       run: |
         xcodebuild -version
         xcodebuild archive -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Release \
           -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/SeeMyCICD.xcarchive" \
           MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
           CODE_SIGNING_ALLOWED=NO
-    - name: Decode the API key
+    - name: Install the distribution certificate
+      # Into a keychain of this run's own, with a random password. The private key can't be
+      # exported from it again (-x), and only codesign may use it.
       env:
-        ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-        ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        P12_BASE64: ${{ secrets.IOS_DISTRIBUTION_P12_BASE64 }}
+        P12_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_P12_PASSWORD }}
       run: |
         umask 077
-        mkdir "$RUNNER_TEMP/private_keys"
-        printf '%s' "$ASC_KEY_P8_BASE64" | base64 --decode \
-          > "$RUNNER_TEMP/private_keys/AuthKey_$ASC_KEY_ID.p8"
-    - name: Sign the app for App Store Connect
-      # Automatic signing with Apple's cloud-managed distribution certificate (see
-      # iosApp/ExportOptions.plist). Xcode fetches the App Store profile with the API key, and App
-      # Store Connect signs: no certificate and no private key on this machine.
+        keychain="$RUNNER_TEMP/signing.keychain-db"
+        keychain_password=$(openssl rand -base64 24)
+        security create-keychain -p "$keychain_password" "$keychain"
+        security set-keychain-settings -lut 3600 "$keychain"
+        security unlock-keychain -p "$keychain_password" "$keychain"
+        printf '%s' "$P12_BASE64" | base64 --decode > "$RUNNER_TEMP/distribution.p12"
+        security import "$RUNNER_TEMP/distribution.p12" -k "$keychain" -P "$P12_PASSWORD" \
+          -f pkcs12 -x -T /usr/bin/codesign
+        rm "$RUNNER_TEMP/distribution.p12"
+        security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" \
+          "$keychain" > /dev/null
+        # First in the search list, so that Xcode finds the certificate.
+        existing=$(security list-keychains -d user | tr -d '"')
+        # shellcheck disable=SC2086 # one keychain per word; the runner's paths have no spaces
+        security list-keychains -d user -s "$keychain" $existing
+        security find-identity -v -p codesigning "$keychain"
+    - name: Install the App Store profile
+      # It ties the certificate to the app's ID. Checked first, so that a wrong or expired
+      # profile says so here rather than as "No profile matching" from Xcode.
       env:
-        ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-        ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        PROFILE_BASE64: ${{ secrets.IOS_APP_STORE_PROFILE_BASE64 }}
+      run: |
+        fail() { echo "::error::$1"; exit 1; }
+        profile="$RUNNER_TEMP/profile.mobileprovision"
+        printf '%s' "$PROFILE_BASE64" | base64 --decode > "$profile"
+        security cms -D -i "$profile" > "$RUNNER_TEMP/profile.plist"
+        read_profile() { plutil -extract "$1" raw "$RUNNER_TEMP/profile.plist"; }
+        name=$(read_profile Name)
+        uuid=$(read_profile UUID)
+        expires=$(read_profile ExpirationDate)
+        echo "Profile \"$name\" ($uuid), valid until $expires."
+        expected=$(/usr/libexec/PlistBuddy -c "Print :provisioningProfiles:$BUNDLE_ID" \
+          iosApp/ExportOptions.plist)
+        [[ "$name" == "$expected" ]] ||
+          fail "The profile is called \"$name\", but ExportOptions.plist asks for \"$expected\"."
+        [[ "$(read_profile Entitlements.application-identifier)" == "$TEAM_ID.$BUNDLE_ID" ]] ||
+          fail "The profile isn't for $TEAM_ID.$BUNDLE_ID."
+        if plutil -extract ProvisionedDevices xml1 -o - "$RUNNER_TEMP/profile.plist" > /dev/null 2>&1; then
+          fail "The profile lists devices, so it's no App Store profile."
+        fi
+        [[ "$(date -u +%Y-%m-%dT%H:%M:%SZ)" < "$expires" ]] ||
+          fail "The profile expired on $expires. TODO.md, Stage 5, says how to renew it."
+        # Xcode 16 and later read profiles from UserData, older ones from MobileDevice.
+        for dir in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" \
+                   "$HOME/Library/MobileDevice/Provisioning Profiles"; do
+          mkdir -p "$dir"
+          cp "$profile" "$dir/$uuid.mobileprovision"
+        done
+    - name: Sign the app for App Store Connect
+      # With the certificate and the profile above (iosApp/ExportOptions.plist). No account and
+      # no API key: signing by hand needs neither.
       run: |
         xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/SeeMyCICD.xcarchive" \
-          -exportOptionsPlist iosApp/ExportOptions.plist -exportPath "$RUNNER_TEMP/export" \
-          -allowProvisioningUpdates \
-          -authenticationKeyPath "$RUNNER_TEMP/private_keys/AuthKey_$ASC_KEY_ID.p8" \
-          -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          -exportOptionsPlist iosApp/ExportOptions.plist -exportPath "$RUNNER_TEMP/export"
     - name: Check the signature
       # Signed for distribution by Squeng AG's team, for this app, with the tag's version and the
       # run's build number. Anything else stops here rather than at App Store Connect.
@@ -334,13 +380,18 @@ jobs:
         path: dist/*.ipa
         if-no-files-found: error
     - name: Upload to TestFlight
-      # Apple's own upload tool. App Store Connect processes the build afterwards, and the
-      # TestFlight group "Internal" gets it automatically once processing has finished.
+      # Apple's own upload tool, with the App Store Connect API key, which only this step sees.
+      # App Store Connect processes the build afterwards, and the TestFlight group "Internal" gets
+      # it automatically once processing has finished.
       env:
         ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
         ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
         API_PRIVATE_KEYS_DIR: ${{ runner.temp }}/private_keys
       run: |
+        (umask 077 && mkdir "$API_PRIVATE_KEYS_DIR" &&
+          printf '%s' "$ASC_KEY_P8_BASE64" | base64 --decode \
+            > "$API_PRIVATE_KEYS_DIR/AuthKey_$ASC_KEY_ID.p8")
         ipa="dist/SeeMyCICD-$VERSION-$GITHUB_RUN_NUMBER.ipa"
         xcrun altool --upload-package "$ipa" --apple-id "$APPLE_ID" --bundle-id "$BUNDLE_ID" \
           --bundle-short-version-string "$VERSION" --bundle-version "$GITHUB_RUN_NUMBER" \
@@ -351,6 +402,17 @@ jobs:
           echo "::error::App Store Connect refused the upload. The log above says why."
           exit 1
         fi
-    - name: Remove the API key
+    - name: Remove the signing material
       if: always()
-      run: rm -rf "$RUNNER_TEMP/private_keys"
+      run: |
+        security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2> /dev/null || true
+        rm -rf "$RUNNER_TEMP/private_keys"
+        # The installed copies of the profile, and nothing else of the runner's.
+        profile="$RUNNER_TEMP/profile.mobileprovision"
+        if [[ -f "$profile" ]]; then
+          for copy in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"/*.mobileprovision \
+                      "$HOME/Library/MobileDevice/Provisioning Profiles"/*.mobileprovision; do
+            if cmp -s "$copy" "$profile"; then rm -f "$copy"; fi
+          done
+          rm -f "$profile"
+        fi

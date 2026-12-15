@@ -71,9 +71,11 @@ Start with the ones that become permanent once a store has seen them:
 
 - **Signing & Capabilities:** keep *Automatically manage signing*. The team comes from `TEAM_ID`
   (`DEVELOPMENT_TEAM = ${TEAM_ID}`), so set it in `Config.xcconfig`, not in the target. The
-  release lane archives the app unsigned and signs it only when exporting, automatically,
-  with an App Store Connect API key. An unsigned archive names no team, so
-  `iosApp/ExportOptions.plist` repeats it as `teamID`: change it there too.
+  release lane archives the app unsigned and signs it only when exporting, by hand, with a
+  distribution certificate and an App Store profile
+  ([below](#if-your-store-accounts-publish-other-apps-too)). An unsigned archive names no
+  team, so `iosApp/ExportOptions.plist` repeats it as `teamID`, next to the profile's name:
+  change both there too.
 - **A privacy manifest** (`PrivacyInfo.xcprivacy`) is needed once the app, or anything linked
   into it, uses one of Apple's "required reason" APIs, such as `stat` or `UserDefaults`.
   This app uses none, and Stage 5 of [TODO.md](../TODO.md) shows how that was checked. With
@@ -162,7 +164,7 @@ The promotion workflow will join them in Stage 6 ([TODO.md](../TODO.md)). Then a
 | `release.yml`, `android` job | The bundle task and its output, and your upload key's certificate (`keytool -list -v -keystore …` shows its SHA-256) | `:androidApp:bundleRelease`, `UPLOAD_CERTIFICATE_SHA256` |
 | `release.yml`, `play` job | The package name, and the repository variable `PLAY_UPLOADS`, set to `true` once the first bundle is on Play | `com.squeng.seemycicd` |
 | `release.yml`, `ios` job | The team, the bundle ID and the app's Apple ID in App Store Connect (*App Information*), plus the runner image and Xcode as in `test.yml` | `2R4VM7C354`, `com.squeng.seemycicd`, `6845942560` |
-| `iosApp/ExportOptions.plist` | The team, again | `2R4VM7C354` |
+| `iosApp/ExportOptions.plist` | The team again, and the App Store profile's name for your bundle ID | `2R4VM7C354`, `SeeMyCICD App Store` |
 
 Keep the safeguards:
 
@@ -193,10 +195,16 @@ a service account to one app, and Stage 3 does that. App Store Connect can't lim
 key to particular apps: the key reaches every app of the team, so a leaked key could also upload
 builds for the other apps and change their records. Give each repository a key of its own, with
 the smallest role that works, so that one can be revoked without breaking the others. Keep it in
-an environment that only release tags can deploy from. This repository's key is an App Manager
-key rather than Admin. Apple doesn't document whether App Manager may sign with cloud-managed
-certificates, and a key, unlike a user, has no option to allow it; Stage 5 of
-[TODO.md](../TODO.md) finds out.
+an environment that only release tags can deploy from.
+
+This repository's key is an App Manager key rather than Admin, and that decides how the app is
+signed. An App Manager key may not sign with Apple's cloud-managed certificates: the first iOS
+release failed with "Cloud signing permission error" (Stage 5 of [TODO.md](../TODO.md)), and a
+key, unlike a user, has no option to allow it. An Admin key could, but it can also manage the
+team's users and certificates, for all its apps. So the release lane signs by hand, with an
+Apple Distribution certificate and an App Store profile of this app's own, kept as secrets in
+the `testing` environment, and uses the key only to upload. The price: the certificate's
+private key lives in GitHub, and the certificate and the profile need renewing every year.
 
 ## Security settings
 

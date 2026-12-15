@@ -433,40 +433,56 @@ holds exists.
 ## Stage 5: the iOS release lane (Claude)
 
 - [x] An `ios` job in `release.yml`, on `macos-26` with Xcode 26.6, in environment `testing`
-      (written on 15 December 2026, not yet run):
+      (written on 15 December 2026, signing by hand since the first run):
   - `xcodebuild archive` **unsigned** (`CODE_SIGNING_ALLOWED=NO`), with `MARKETING_VERSION`
-    from the tag and `CURRENT_PROJECT_VERSION` from the run number. The API key is decoded only
-    afterwards, so the build, with Gradle and its plugins, never sees it. Gradle's caches are
-    off, as on Android.
-  - Signed only by `-exportArchive`, with `iosApp/ExportOptions.plist`: `app-store-connect`,
-    automatic signing, team `2R4VM7C354`, and the build number left alone. With the API key
-    and `-allowProvisioningUpdates`, Xcode creates the App Store profile and signs with
-    Apple's cloud-managed distribution certificate, so no certificate or private key exists on
-    the runner. Xcode's help says so for an archive that wasn't signed automatically; it
-    registers no App IDs, but ours exists.
+    from the tag and `CURRENT_PROJECT_VERSION` from the run number. The signing material is
+    installed only afterwards, so the build, with Gradle and its plugins, never sees it.
+    Gradle's caches are off, as on Android.
   - Not an archive with automatic signing: on a fresh runner, Xcode would create a new
     development certificate ("Created via API") in every run. Its private key dies with the
     runner, and such certificates are reported to pile up and to break later runs.
+  - The distribution certificate goes into a keychain of the run's own, with a random
+    password, from which the private key can't be exported again (`security import -x`), and
+    which only `codesign` may use. The App Store profile is checked first: its name, the app's
+    ID, no devices, not expired.
+  - Signed only by `-exportArchive`, with `iosApp/ExportOptions.plist`: `app-store-connect`,
+    manual signing with *Apple Distribution* and the profile `SeeMyCICD App Store`, team
+    `2R4VM7C354`, and the build number left alone. That needs no account and no API key.
   - The signature checked, like the AAB's: team `2R4VM7C354`, a distribution certificate,
     `application-identifier` `2R4VM7C354.com.squeng.seemycicd`, `get-task-allow` false, and
     the tag's version and the run's build number in `Info.plist`.
   - `actions/attest` on the IPA, kept as the artifact `SeeMyCICD-ipa`.
   - Uploaded with Apple's `xcrun altool --upload-package` (`--upload-app` is deprecated), with
-    the app's Apple ID, bundle ID, version and build number. Xcode 26's altool has been
-    reported to exit with 0 after a failed upload, so an `ERROR:` in its log fails the step too.
+    the app's Apple ID, bundle ID, version and build number. The API key is decoded in that
+    step only. Xcode 26's altool has been reported to exit with 0 after a failed upload, so an
+    `ERROR:` in its log fails the step too.
   - altool rather than the App Store Connect API's build uploads with `curl`: unlike Google,
     Apple has an upload tool of its own, and the API would need a JWT signed with the key and
     an upload in several parts.
+  - A last step, even after a failure, deletes the keychain, the key and the installed
+    profile.
+  - `release.yml` runs every step with `shell: bash`, which adds `-o pipefail`. GitHub's
+    default on Linux and macOS is a plain `bash -e`, which ignores a failure inside a
+    pipeline, such as altool's before `| tee`.
   - Checked before the first tag: zizmor (pedantic) and shellcheck find nothing. The unsigned
     archive, built locally with Xcode 27.2, has version 1.0.2 and build 3 as passed. The
     signature check, run on an ad-hoc signed copy, reads the entitlements and stops a wrong
-    build number.
-- [ ] Prove on the first run that cloud-managed signing works with the App Manager key and
-      without a development certificate on the runner. If Apple refuses (reportedly "Cloud
-      signing permission error"; forum reports say only Admin keys work), revoke the key and
-      choose between an Admin key and manual signing: the App Manager key, plus a distribution
-      `.p12` and an App Store provisioning profile in a temporary keychain. Record the outcome
-      in [docs/adopting.md](docs/adopting.md#if-your-store-accounts-publish-other-apps-too).
+    build number. Before the second: a `.p12` made with macOS's `openssl` imports into a
+    throwaway keychain as the job does it, and the profile check, run on stand-in profiles,
+    stops one with devices, one for another team and an expired one. The cleanup removes only
+    the job's own copies of the profile.
+- [x] Prove on the first run that cloud-managed signing works with the App Manager key: it
+      doesn't. Release run 3
+      ([49496500905](https://github.com/SquengAG/SeeMyCICD/actions/runs/49496500905), `v1.0.2`
+      on `a9bbdc4`, 15 December 2026) archived the app, then the export with automatic signing
+      failed: "Cloud signing permission error", then "No profiles for 'com.squeng.seemycicd'
+      were found". Everything else passed, and build 3 went to Play's internal track.
+  - The options: an Admin team key, which may sign in Apple's cloud but can also manage the
+    team's users and certificates for all its apps, Deposplit's included; or signing by hand
+    with the App Manager key for uploads only. Individual keys are no way out: altool
+    reportedly doesn't take them, and `xcodebuild` fails with them too.
+  - Paul chose signing by hand on 15 December 2026. Recorded in
+    [docs/adopting.md](docs/adopting.md#if-your-store-accounts-publish-other-apps-too).
 - [x] Privacy manifest: none needed (checked on 15 December 2026). App Store Connect rejects an
       upload that uses one of Apple's "required reason" APIs without declaring why in a
       `PrivacyInfo.xcprivacy` (ITMS-91053). The locally archived binary uses none of them:
@@ -476,8 +492,50 @@ holds exists.
       which isn't on Apple's list, and Compose, which brings `stat` and `mach_absolute_time`
       into other Kotlin Multiplatform apps, doesn't run on iOS here. Check again when the
       dependencies change.
-- [ ] The first tag with the iOS lane, `v1.0.2` (Paul). Its run uploads the same build number to
-      both stores.
+
+**Apple, for signing by hand** (Paul, team `2R4VM7C354`):
+
+- [x] An Apple Distribution certificate of SeeMyCICD's own (15 December 2026), from a private
+      key that never enters a keychain on the Mac. In an empty folder outside the repository, with macOS's
+      own `/usr/bin/openssl` (LibreSSL, whose `.p12` files macOS's `security` imports, as
+      checked; OpenSSL 3's defaults may not be):
+      ```shell
+      cd "$(mktemp -d)"
+      /usr/bin/openssl req -new -newkey rsa:2048 -nodes -keyout distribution.key \
+        -out distribution.csr -subj "/CN=SeeMyCICD distribution/O=Squeng AG/C=CH"
+      ```
+  - In the developer account, *Certificates, Identifiers & Profiles* → *Certificates* → *+* →
+    **Apple Distribution**: upload `distribution.csr`, then download `distribution.cer`. If
+    Apple says the team has reached its limit of distribution certificates, stop: revoking
+    one could break Deposplit's signing.
+  - Then the `.p12`, with a new password from the password manager, in the same folder. The
+    browser saves `distribution.cer` elsewhere, usually in `~/Downloads`, so move it next to
+    `distribution.key` first. Otherwise `openssl` reports "Error opening private key".
+    ```shell
+    mv ~/Downloads/distribution.cer .
+    /usr/bin/openssl x509 -inform DER -in distribution.cer -out distribution.pem
+    /usr/bin/openssl pkcs12 -export -inkey distribution.key -in distribution.pem \
+      -name "SeeMyCICD distribution" -out distribution.p12
+    ```
+- [x] An App Store profile: *Profiles* → *+* → **App Store Connect** (under *Distribution*) →
+      App ID `com.squeng.seemycicd` → the new certificate → the name **`SeeMyCICD App Store`**,
+      exactly, because `iosApp/ExportOptions.plist` asks for it by name → *Generate* →
+      download.
+- [x] Three secrets in the `testing` environment (`base64 -i <file> | pbcopy` copies a file as
+      one line):
+  - `IOS_DISTRIBUTION_P12_BASE64`, from `distribution.p12`
+  - `IOS_DISTRIBUTION_P12_PASSWORD`
+  - `IOS_APP_STORE_PROFILE_BASE64`, from the downloaded `.mobileprovision`
+- [x] Keep `distribution.p12` and its password in the password manager, next to the upload
+      keystore and the `.p8`, and note when the certificate and the profile expire, a year
+      after their creation. Then delete the folder: the private key exists nowhere else.
+- [x] `v1.0.3` went onto `a9bbdc4` by mistake, the commit that still signs in Apple's cloud,
+      because the tag command from `v1.0.2` named that commit. Release run 4
+      ([49506627460](https://github.com/SquengAG/SeeMyCICD/actions/runs/49506627460)) was
+      cancelled during its tests, before any upload, so build number 4 stays unused. The tag
+      stays too: nobody may move or delete one.
+- [ ] Then tag `v1.0.4` on the commit that signs by hand. Its run uploads the same build number
+      to both stores.
 - [ ] Check: the TestFlight build shows "TestFlight" and the same build number as Android's, and
       the IPA's attestation holds.
 
@@ -498,6 +556,10 @@ holds exists.
 
 ## Later
 
+- [ ] Before the Apple Distribution certificate and the App Store profile expire, a year after
+      their creation (Stage 5): a new CSR and certificate, a new profile with the same name,
+      both secrets replaced, then the old certificate revoked. The `ios` job stops with
+      "The profile expired" otherwise.
 - [ ] UI tests:
   - Compose UI tests with Robolectric or Roborazzi on the JVM
   - then an emulator, on KVM-enabled runners

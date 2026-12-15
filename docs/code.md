@@ -276,17 +276,20 @@ builds are signed with different keys.
 
 ## The iOS release build
 
-`release.yml`'s `ios` job builds the app in two steps, so that the build never sees the App
-Store Connect API key:
+`release.yml`'s `ios` job builds the app in two steps, so that the build never sees any
+signing material:
 
 - **Archive, unsigned:** `xcodebuild archive` with `CODE_SIGNING_ALLOWED=NO`, and
   `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` on the command line: the tag without its
   `v`, and the run number, as on Android. They override `Config.xcconfig`'s `1.0` and `1`.
 - **Export, signed:** `xcodebuild -exportArchive` with
-  [`iosApp/ExportOptions.plist`](../iosApp/ExportOptions.plist), the API key and
-  `-allowProvisioningUpdates`. Xcode fetches the App Store profile and has the app signed
-  with Apple's cloud-managed distribution certificate, so no certificate or private key exists
-  on the runner. `manageAppVersionAndBuildNumber` is off, so the build number stays the run's.
+  [`iosApp/ExportOptions.plist`](../iosApp/ExportOptions.plist): signed by hand, with the
+  Apple Distribution certificate from the job's temporary keychain and the App Store profile
+  `SeeMyCICD App Store`. Neither an account nor the API key is involved; the key only uploads.
+  `manageAppVersionAndBuildNumber` is off, so the build number stays the run's.
+- **Why not Apple's cloud signing:** the App Store Connect API key is an App Manager key, and
+  only Admin keys may sign with cloud-managed certificates
+  ([adopting.md](adopting.md#if-your-store-accounts-publish-other-apps-too)).
 
 The *Compile Kotlin Framework* build phase runs during the archive, with the job's `GITHUB_*`
 variables, so the release build knows its run and commit as on Android

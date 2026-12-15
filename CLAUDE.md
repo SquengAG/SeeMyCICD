@@ -111,6 +111,16 @@ To see the app, install the Simulator build with `xcrun simctl install`, or the 
 - **A repository without `release.yml` has no release.** The API's 404 for the workflow, as
   before Stage 4 or in a fork that dropped the file, is treated as "no release yet", not as an
   error.
+- **An App Manager API key may not sign in Apple's cloud.** On 2026-12-15, the first iOS
+  release (run 3) failed at the export with "Cloud signing permission error", then "No
+  profiles for 'com.squeng.seemycicd' were found". Only Admin keys may use cloud-managed
+  certificates, and a key has no option to allow it. So the `ios` job signs by hand, with a
+  distribution certificate and an App Store profile (TODO.md, Stage 5). Don't switch it back
+  to automatic signing while the key is App Manager.
+- **GitHub's default shell ignores failures inside a pipeline.** On Linux and macOS, a step
+  without `shell:` runs `bash -e {0}`, without `-o pipefail`, so `altool … | tee log` succeeds
+  whatever altool does. `release.yml` sets `defaults: run: shell: bash`, which adds
+  `-o pipefail`. Do the same before relying on a command in front of `| tee` elsewhere.
 - **Never rename `release.yml`.** Its `run_number` is the build number on both platforms, and a
   renamed workflow starts counting from 1 again.
 - **GitHub's OIDC subject for this repository carries IDs:**
