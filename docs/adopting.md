@@ -71,7 +71,13 @@ Start with the ones that become permanent once a store has seen them:
 
 - **Signing & Capabilities:** keep *Automatically manage signing*. The team comes from `TEAM_ID`
   (`DEVELOPMENT_TEAM = ${TEAM_ID}`), so set it in `Config.xcconfig`, not in the target. The
-  release lane signs automatically too, with an App Store Connect API key.
+  release lane archives the app unsigned and signs it only when exporting, automatically,
+  with an App Store Connect API key. An unsigned archive names no team, so
+  `iosApp/ExportOptions.plist` repeats it as `teamID`: change it there too.
+- **A privacy manifest** (`PrivacyInfo.xcprivacy`) is needed once the app, or anything linked
+  into it, uses one of Apple's "required reason" APIs, such as `stat` or `UserDefaults`.
+  This app uses none, and Stage 5 of [TODO.md](../TODO.md) shows how that was checked. With
+  Compose Multiplatform on iOS or more libraries, check yours.
 - **Keep the `iosApp` scheme shared.** It lives in
   `iosApp.xcodeproj/xcshareddata/xcschemes`. `xcodebuild` on a fresh runner finds only shared
   schemes.
@@ -114,7 +120,8 @@ Copy `.github/` and `SECURITY.md`:
 - `workflows/dependency-submission.yml`: the Gradle dependencies for the dependency graph
 - `workflows/scorecard.yml`: OpenSSF Scorecard
 - `workflows/release.yml`: the release lane, on tags `v*`. It needs the environments, the
-  Google Cloud setup and the store accounts first (Stage 3 of [TODO.md](../TODO.md)).
+  Google Cloud setup and the store accounts first (Stage 3 of [TODO.md](../TODO.md)). Its
+  `ios` job also reads `iosApp/ExportOptions.plist`, outside `.github/`: copy that too.
   - Before you grant an environment *Workload Identity User* on a service account, look up
     the subject that your repository's jobs carry:
     `GET /repos/<owner>/<repository>/actions/oidc/customization/sub`, which needs no sign-in for
@@ -138,8 +145,7 @@ personal data or payments should take every security report privately. GitHub's 
 vulnerability reporting does that for public repositories; a private repository needs another
 channel, such as an email address that more than one person reads.
 
-The iOS part of the release lane and the promotion workflow will join them in later stages
-([TODO.md](../TODO.md)). Then adjust:
+The promotion workflow will join them in Stage 6 ([TODO.md](../TODO.md)). Then adjust:
 
 | In | What | Here |
 |---|---|---|
@@ -155,6 +161,8 @@ The iOS part of the release lane and the promotion workflow will join them in la
 | `README.md` | The Scorecard badge's owner and repository | `github.com/SquengAG/SeeMyCICD` |
 | `release.yml`, `android` job | The bundle task and its output, and your upload key's certificate (`keytool -list -v -keystore …` shows its SHA-256) | `:androidApp:bundleRelease`, `UPLOAD_CERTIFICATE_SHA256` |
 | `release.yml`, `play` job | The package name, and the repository variable `PLAY_UPLOADS`, set to `true` once the first bundle is on Play | `com.squeng.seemycicd` |
+| `release.yml`, `ios` job | The team, the bundle ID and the app's Apple ID in App Store Connect (*App Information*), plus the runner image and Xcode as in `test.yml` | `2R4VM7C354`, `com.squeng.seemycicd`, `6845942560` |
+| `iosApp/ExportOptions.plist` | The team, again | `2R4VM7C354` |
 
 Keep the safeguards:
 

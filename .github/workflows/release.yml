@@ -6,6 +6,8 @@ name: Release
 # - test: test.yml, so a release can only ship a commit that passes it
 # - android: the signed AAB, attested and kept as an artifact
 # - play: the AAB to Play's internal track, through the Play Developer API
+# - ios: the IPA, signed in Apple's cloud, attested, kept as an artifact and uploaded to
+#   TestFlight
 #
 # Never rename this file. Its run number is the build number, on Android and iOS alike, and a
 # renamed workflow would count from 1 again.
@@ -221,3 +223,134 @@ jobs:
 
         # 4. The commit, which publishes the edit.
         play --request POST "$api/edits/$edit:commit" | jq .
+
+  ios:
+    name: iOS app to TestFlight
+    needs: [ guard, test ]
+    # The image and Xcode as in test.yml, which this job's builds must match (CLAUDE.md).
+    runs-on: macos-26
+    # The App Store Connect API key exists only in this environment, which deploys from v* tags
+    # only.
+    environment: testing
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write # to sign the attestation with a Sigstore certificate for this run
+      attestations: write # to store the attestation with the repository
+    env:
+      VERSION: ${{ needs.guard.outputs.version }}
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      # Squeng AG's team, the bundle ID and the app's Apple ID in App Store Connect (TODO.md,
+      # Stage 3). None of them is a secret.
+      TEAM_ID: 2R4VM7C354
+      BUNDLE_ID: com.squeng.seemycicd
+      APPLE_ID: '6845942560'
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - name: Validate the Gradle wrapper
+      uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+    - name: Set up JDK 21
+      # Xcode's "Compile Kotlin Framework" build phase runs Gradle.
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: 'zulu'
+        java-version: '21'
+    - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      with:
+        # A release is built from scratch, as on Android. Kotlin/Native's toolchain isn't
+        # restored from a cache either: Gradle downloads it.
+        cache-disabled: true
+    - name: Archive the app, unsigned
+      # Before the API key exists on this machine, so the build, with Gradle and its plugins,
+      # never sees it. The next steps sign the archive.
+      run: |
+        xcodebuild -version
+        xcodebuild archive -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Release \
+          -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/SeeMyCICD.xcarchive" \
+          MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+          CODE_SIGNING_ALLOWED=NO
+    - name: Decode the API key
+      env:
+        ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+        ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+      run: |
+        umask 077
+        mkdir "$RUNNER_TEMP/private_keys"
+        printf '%s' "$ASC_KEY_P8_BASE64" | base64 --decode \
+          > "$RUNNER_TEMP/private_keys/AuthKey_$ASC_KEY_ID.p8"
+    - name: Sign the app for App Store Connect
+      # Automatic signing with Apple's cloud-managed distribution certificate (see
+      # iosApp/ExportOptions.plist). Xcode fetches the App Store profile with the API key, and App
+      # Store Connect signs: no certificate and no private key on this machine.
+      env:
+        ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+        ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      run: |
+        xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/SeeMyCICD.xcarchive" \
+          -exportOptionsPlist iosApp/ExportOptions.plist -exportPath "$RUNNER_TEMP/export" \
+          -allowProvisioningUpdates \
+          -authenticationKeyPath "$RUNNER_TEMP/private_keys/AuthKey_$ASC_KEY_ID.p8" \
+          -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+    - name: Check the signature
+      # Signed for distribution by Squeng AG's team, for this app, with the tag's version and the
+      # run's build number. Anything else stops here rather than at App Store Connect.
+      run: |
+        fail() { echo "::error::$1"; exit 1; }
+        mkdir dist
+        ipa="dist/SeeMyCICD-$VERSION-$GITHUB_RUN_NUMBER.ipa"
+        mv "$RUNNER_TEMP"/export/*.ipa "$ipa"
+        unzip -q "$ipa" -d "$RUNNER_TEMP/ipa"
+        app="$RUNNER_TEMP/ipa/Payload/SeeMyCICD.app"
+        codesign --verify --strict --verbose=2 "$app"
+        codesign --display --verbose=2 "$app" 2>&1 | tee "$RUNNER_TEMP/signature.txt"
+        grep -qx "TeamIdentifier=$TEAM_ID" "$RUNNER_TEMP/signature.txt" ||
+          fail "The app isn't signed by team $TEAM_ID."
+        grep -qE '^Authority=(Apple|iPhone) Distribution' "$RUNNER_TEMP/signature.txt" ||
+          fail "The app isn't signed with a distribution certificate."
+        entitlements="$RUNNER_TEMP/entitlements.plist"
+        codesign --display --entitlements - --xml "$app" > "$entitlements"
+        plutil -p "$entitlements"
+        [[ "$(plutil -extract application-identifier raw "$entitlements")" == "$TEAM_ID.$BUNDLE_ID" ]] ||
+          fail "The app isn't signed for $TEAM_ID.$BUNDLE_ID."
+        [[ "$(plutil -extract get-task-allow raw "$entitlements")" == false ]] ||
+          fail "The app allows debuggers, which only development builds do."
+        [[ "$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")" == "$VERSION" ]] ||
+          fail "The app's version isn't $VERSION."
+        [[ "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" == "$GITHUB_RUN_NUMBER" ]] ||
+          fail "The app's build number isn't $GITHUB_RUN_NUMBER."
+    - name: Attest the app
+      # Anyone can then check that this very file came from this workflow run, at this commit:
+      # gh attestation verify SeeMyCICD-<version>-<build>.ipa --repo SquengAG/SeeMyCICD
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      with:
+        subject-path: dist/*.ipa
+    - name: Keep the app
+      # For uploading by hand with Transporter, should altool refuse.
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: SeeMyCICD-ipa
+        path: dist/*.ipa
+        if-no-files-found: error
+    - name: Upload to TestFlight
+      # Apple's own upload tool. App Store Connect processes the build afterwards, and the
+      # TestFlight group "Internal" gets it automatically once processing has finished.
+      env:
+        ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+        ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        API_PRIVATE_KEYS_DIR: ${{ runner.temp }}/private_keys
+      run: |
+        ipa="dist/SeeMyCICD-$VERSION-$GITHUB_RUN_NUMBER.ipa"
+        xcrun altool --upload-package "$ipa" --apple-id "$APPLE_ID" --bundle-id "$BUNDLE_ID" \
+          --bundle-short-version-string "$VERSION" --bundle-version "$GITHUB_RUN_NUMBER" \
+          --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee "$RUNNER_TEMP/altool.log"
+        # Xcode 26's altool has been seen to exit with 0 after a failed upload, so its log
+        # decides as well.
+        if grep -q 'ERROR:' "$RUNNER_TEMP/altool.log"; then
+          echo "::error::App Store Connect refused the upload. The log above says why."
+          exit 1
+        fi
+    - name: Remove the API key
+      if: always()
+      run: rm -rf "$RUNNER_TEMP/private_keys"

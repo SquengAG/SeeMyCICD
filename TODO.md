@@ -268,9 +268,11 @@ holds exists.
       access, and the app's users create nothing. Apple calculated **4+**, with no age
       category, no override and no age suitability URL.
 - [x] The version page (11 December 2026): support URL `https://www.squeng.com/seemycicd`, no
-      marketing URL, copyright `2026 Squeng AG`, and version **1.0.0**, which the first tag
-      `v1.0.0` gives the build. The texts, screenshots and App Review details come with the
-      product page.
+      marketing URL, copyright `2026 Squeng AG`, and version **1.0.0**. The texts, screenshots
+      and App Review details come with the product page.
+  - `v1.0.0` and `v1.0.1` predate the iOS lane, so the first iOS build carries a later
+    version. TestFlight takes it anyway, but before submitting (Stage 6), the version page must
+    show the version of the build that is submitted.
 - [x] An App Store Connect API key for this repository alone (11 December 2026): the team key
       *SeeMyCICD GitHub Actions* under *Users and Access* → *Integrations* → *App Store Connect
       API*, with the role **App Manager**. It was the team's first key, so the Account Holder
@@ -430,25 +432,54 @@ holds exists.
 
 ## Stage 5: the iOS release lane (Claude)
 
-- [ ] An `ios` job in `release.yml`, on `macos-26` with Xcode 26.6:
-  - `xcodebuild archive`, overriding `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`, with
-    `-allowProvisioningUpdates` and the API key
-  - then `-exportArchive` with `iosApp/ExportOptions.plist`: `app-store-connect`, automatic
-    signing, team `2R4VM7C354`
-- [ ] Attest the IPA, then upload it: `xcrun altool --upload-app` with the API key, or App Store
-      Connect's build upload API if altool is gone.
+- [x] An `ios` job in `release.yml`, on `macos-26` with Xcode 26.6, in environment `testing`
+      (written on 15 December 2026, not yet run):
+  - `xcodebuild archive` **unsigned** (`CODE_SIGNING_ALLOWED=NO`), with `MARKETING_VERSION`
+    from the tag and `CURRENT_PROJECT_VERSION` from the run number. The API key is decoded only
+    afterwards, so the build, with Gradle and its plugins, never sees it. Gradle's caches are
+    off, as on Android.
+  - Signed only by `-exportArchive`, with `iosApp/ExportOptions.plist`: `app-store-connect`,
+    automatic signing, team `2R4VM7C354`, and the build number left alone. With the API key
+    and `-allowProvisioningUpdates`, Xcode creates the App Store profile and signs with
+    Apple's cloud-managed distribution certificate, so no certificate or private key exists on
+    the runner. Xcode's help says so for an archive that wasn't signed automatically; it
+    registers no App IDs, but ours exists.
+  - Not an archive with automatic signing: on a fresh runner, Xcode would create a new
+    development certificate ("Created via API") in every run. Its private key dies with the
+    runner, and such certificates are reported to pile up and to break later runs.
+  - The signature checked, like the AAB's: team `2R4VM7C354`, a distribution certificate,
+    `application-identifier` `2R4VM7C354.com.squeng.seemycicd`, `get-task-allow` false, and
+    the tag's version and the run's build number in `Info.plist`.
+  - `actions/attest` on the IPA, kept as the artifact `SeeMyCICD-ipa`.
+  - Uploaded with Apple's `xcrun altool --upload-package` (`--upload-app` is deprecated), with
+    the app's Apple ID, bundle ID, version and build number. Xcode 26's altool has been
+    reported to exit with 0 after a failed upload, so an `ERROR:` in its log fails the step too.
+  - altool rather than the App Store Connect API's build uploads with `curl`: unlike Google,
+    Apple has an upload tool of its own, and the API would need a JWT signed with the key and
+    an upload in several parts.
+  - Checked before the first tag: zizmor (pedantic) and shellcheck find nothing. The unsigned
+    archive, built locally with Xcode 27.2, has version 1.0.2 and build 3 as passed. The
+    signature check, run on an ad-hoc signed copy, reads the entitlements and stops a wrong
+    build number.
 - [ ] Prove on the first run that cloud-managed signing works with the App Manager key and
       without a development certificate on the runner. If Apple refuses (reportedly "Cloud
-      signing permission error"), revoke the key and choose between an Admin key and manual
-      signing: the App Manager key, plus a distribution `.p12` and an App Store provisioning
-      profile in a temporary keychain. Record the outcome in
-      [docs/adopting.md](docs/adopting.md#if-your-store-accounts-publish-other-apps-too).
-- [ ] Privacy manifest: App Store Connect rejects an upload that uses one of Apple's "required
-      reason" APIs (file timestamps, system boot time, disk space, user defaults and others)
-      without declaring why in a `PrivacyInfo.xcprivacy`. Check whether the app or Kotlin/Native's
-      runtime uses any, and add `iosApp/iosApp/PrivacyInfo.xcprivacy` if so. At the latest, the
-      first upload will say, with ITMS-91053.
-- [ ] Check: the TestFlight build shows "TestFlight" and the same build number as Android's.
+      signing permission error"; forum reports say only Admin keys work), revoke the key and
+      choose between an Admin key and manual signing: the App Manager key, plus a distribution
+      `.p12` and an App Store provisioning profile in a temporary keychain. Record the outcome
+      in [docs/adopting.md](docs/adopting.md#if-your-store-accounts-publish-other-apps-too).
+- [x] Privacy manifest: none needed (checked on 15 December 2026). App Store Connect rejects an
+      upload that uses one of Apple's "required reason" APIs without declaring why in a
+      `PrivacyInfo.xcprivacy` (ITMS-91053). The locally archived binary uses none of them:
+      `nm -u` lists no `stat`, `fstat`, `lstat`, `getattrlist`, `statfs`, `statvfs` or
+      `mach_absolute_time`, and its strings name no `systemUptime`, `UserDefaults`, file date,
+      volume capacity or `activeInputModes` API. Kotlin/Native's runtime uses `clock_gettime`,
+      which isn't on Apple's list, and Compose, which brings `stat` and `mach_absolute_time`
+      into other Kotlin Multiplatform apps, doesn't run on iOS here. Check again when the
+      dependencies change.
+- [ ] The first tag with the iOS lane, `v1.0.2` (Paul). Its run uploads the same build number to
+      both stores.
+- [ ] Check: the TestFlight build shows "TestFlight" and the same build number as Android's, and
+      the IPA's attestation holds.
 
 ## Stage 6: promotion (Claude, then Paul)
 
@@ -457,7 +488,8 @@ holds exists.
       like the upload (`edits.tracks.update` with `status: inProgress` and a `userFraction`),
       and a second run completes the rollout.
 - [ ] Submit to the App Store by hand the first time: metadata, screenshots, review notes, and a
-      phased release.
+      phased release. First change the version page's version from 1.0.0 to the submitted
+      build's (Stage 3).
 - [ ] Optionally, automate App Store submission through the App Store Connect API.
 - [ ] Before the first production release, list the third-party licences in the app. Ktor,
       kotlinx and AndroidX are under Apache 2.0, which asks a distributed binary to carry

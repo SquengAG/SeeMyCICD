@@ -274,6 +274,36 @@ ANDROID_UPLOAD_KEYSTORE_PATH=<scratch>/throwaway.p12 ANDROID_UPLOAD_KEYSTORE_PAS
 A device with the debug build needs `adb uninstall com.squeng.seemycicd` first, because the two
 builds are signed with different keys.
 
+## The iOS release build
+
+`release.yml`'s `ios` job builds the app in two steps, so that the build never sees the App
+Store Connect API key:
+
+- **Archive, unsigned:** `xcodebuild archive` with `CODE_SIGNING_ALLOWED=NO`, and
+  `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` on the command line: the tag without its
+  `v`, and the run number, as on Android. They override `Config.xcconfig`'s `1.0` and `1`.
+- **Export, signed:** `xcodebuild -exportArchive` with
+  [`iosApp/ExportOptions.plist`](../iosApp/ExportOptions.plist), the API key and
+  `-allowProvisioningUpdates`. Xcode fetches the App Store profile and has the app signed
+  with Apple's cloud-managed distribution certificate, so no certificate or private key exists
+  on the runner. `manageAppVersionAndBuildNumber` is off, so the build number stays the run's.
+
+The *Compile Kotlin Framework* build phase runs during the archive, with the job's `GITHUB_*`
+variables, so the release build knows its run and commit as on Android
+([above](#adaptersbuild-what-the-binary-knows-about-its-build)).
+
+To check the archive locally, without signing anything:
+
+```shell
+xcodebuild archive -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Release \
+  -destination 'generic/platform=iOS' -archivePath <scratch>/SeeMyCICD.xcarchive \
+  MARKETING_VERSION=1.0.2 CURRENT_PROJECT_VERSION=3 CODE_SIGNING_ALLOWED=NO
+```
+
+The binary is then `<scratch>/SeeMyCICD.xcarchive/Products/Applications/SeeMyCICD.app/SeeMyCICD`,
+and `xcrun nm -u` on it lists the system functions it calls: the way to check that it needs no
+privacy manifest (TODO.md, Stage 5).
+
 ## Tests
 
 | Source set | Runs in CI on | Covers |

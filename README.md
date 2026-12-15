@@ -55,7 +55,7 @@ flowchart TD
 | Dependency graph: [`dependency-submission.yml`](.github/workflows/dependency-submission.yml), so Dependabot alerts cover Gradle | push to `main` | ✅ |
 | Supply-chain rating: [`scorecard.yml`](.github/workflows/scorecard.yml), OpenSSF Scorecard | push to `main`, Mondays | ✅ |
 | The build passport app (see [Architecture](#architecture)) | | ✅ |
-| Release to Play's internal track: [`release.yml`](.github/workflows/release.yml); TestFlight in Stage 5 | tag `v*` | ✅ Android; iOS planned |
+| Release to Play's internal track and TestFlight: [`release.yml`](.github/workflows/release.yml) | tag `v*` | ✅ Android; iOS written, not yet run |
 | Promotion to production: `promote.yml` | manual, behind an approval | planned |
 
 The planned stages, and what has to be set up by hand for them, are in [TODO.md](TODO.md).
@@ -111,9 +111,12 @@ may create, and which nobody may move or delete afterwards:
 - **Upload to Play's internal track:** four requests to the Play Developer API, with `curl`,
   as a service account that the job reaches through Workload Identity Federation. No key for
   it exists anywhere, and this job never sees the upload key.
+- **iOS app to TestFlight,** in the `testing` environment, which holds the App Store Connect
+  API key: the app archived unsigned with the same version and build number, so the build
+  never sees the key. Then signed in Apple's cloud, with no certificate on the runner,
+  checked, attested, and uploaded with Apple's `altool`.
 
-The same tag will build the iOS app for TestFlight (Stage 5). Nothing reaches production
-without a separate, approved promotion (Stage 6).
+Nothing reaches production without a separate, approved promotion (Stage 6).
 
 ## Architecture
 

@@ -96,7 +96,7 @@ To see the app, install the Simulator build with `xcrun simctl install`, or the 
   so `codeql.yml` analyses GitHub Actions and Swift only. Its header says how to add Kotlin back.
 - **CI pins `macos-26` with Xcode 26.6** (through `DEVELOPER_DIR`), because CodeQL's Swift
   support ends at Swift 6.3. Paul works locally with Xcode 27. When moving CI on, change
-  `test.yml` and `codeql.yml` together.
+  `test.yml`, `codeql.yml` and `release.yml`'s `ios` job together.
 - **Kotlin called from Swift must not throw.** Swift only receives `CancellationException` from a
   suspend function; any other exception crashes the app. That's why `SeeMyCicd.pipeline()`
   returns a sealed `PipelineOverview` instead of throwing. Swift calls the suspend functions on the
