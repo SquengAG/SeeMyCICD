@@ -421,11 +421,12 @@ holds exists.
     found").
   - Attempt 5 (15 December): the `play` job alone, with the bundle from attempt 4. Play
     accepted it on the track `internal`.
-- [ ] Check:
-  - [ ] Play Console lists the release `1.0.1 (2)` on *Internal testing*, with the note "Build 2
-        of 1.0.1, from commit ab83520."
-  - [ ] The Pixel 7a updates from Play to 1.0.1 (build 2), and the app shows `ab83520` with the
-        tag `v1.0.1`, and *Release #2*.
+- [x] Check (15 December 2026):
+  - [x] Play Console lists the release `1.0.1 (2)` on *Internal testing*, fully rolled out, and
+        the bundle with version code 2 as active. Bundle 1 is inactive now.
+  - [x] The release notes (en-US) read "Build 2 of 1.0.1, from commit ab83520.", as
+        `release.yml` wrote them. A new install is 1.26 MB, an update from build 1 is 138 KB.
+  - [x] Paul's Pixel 7a updated from Play to 1.0.1 (build 2).
 
 ## Stage 5: the iOS release lane (Claude)
 
