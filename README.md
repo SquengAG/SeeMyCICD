@@ -13,7 +13,8 @@ The app itself is a *build passport*. It shows:
 - **This build:** which commit, which workflow run, which runner image and which toolchain
   produced the very binary it runs from
 - **How it got here:** a development machine, a file installed by hand, Google Play, TestFlight
-  or the App Store
+  or the App Store (StoreKit doesn't recognise TestFlight yet: see
+  [Known limits](docs/code.md#known-limits))
 - **Live pipeline:** the repository's newest workflow runs, read from GitHub's API, with the run
   that built this binary highlighted, and whether a newer release build has been uploaded
 

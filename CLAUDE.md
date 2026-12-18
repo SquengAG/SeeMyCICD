@@ -102,6 +102,13 @@ To see the app, install the Simulator build with `xcrun simctl install`, or the 
   `test.yml`, `codeql.yml` and `release.yml`'s `ios` job together. The pin has a deadline:
   from April 2027, App Store Connect takes only builds made with the iOS 27 SDK (warning
   90725 on build 5). See TODO.md, *Later*.
+- **StoreKit can't tell a TestFlight install, and retrying doesn't help.** On Paul's iPad mini,
+  `AppTransaction.shared` failed for build 5 on 15 and 18 December 2026. storekitd logged
+  "Missing account token for AppTransaction request", the app got `SKInternalErrorDomain 13`,
+  and later reads are throttled. Others see the same on iOS 26.6. The app shows "Unknown" with
+  StoreKit's reason, on purpose: it's a known issue (docs/code.md, *Known limits*), and
+  TODO.md, *Later*, holds a workaround. In Console.app, filter on `AppTransaction`, not on the
+  app's name, which hides the line about the token.
 - **Kotlin called from Swift must not throw.** Swift only receives `CancellationException` from a
   suspend function; any other exception crashes the app. That's why `SeeMyCicd.pipeline()`
   returns a sealed `PipelineOverview` instead of throwing. Swift calls the suspend functions on the

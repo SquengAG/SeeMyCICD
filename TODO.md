@@ -563,19 +563,25 @@ holds exists.
         49528669009 attempt 1. `sigstore verify github` (identity
         `…/release.yml@refs/tags/v1.0.4`, `--sha`, `--trigger push`, `--name Release`)
         answered `OK`, and a copy with one byte appended failed.
-  - [ ] "Installed from: TestFlight". On Paul's iPad mini, build 5 from TestFlight shows its
-        version, commit, tag and *Release #5*, but *Installed from: Unknown*. The device's log
-        (Console.app, filtered on `SeeMyCICD`) says why:
+  - [ ] "Installed from: TestFlight". **A known issue, left open on purpose** (18 December
+        2026): the cause is StoreKit's, and the app is a means to an end. On Paul's iPad mini,
+        build 5 from TestFlight shows its version, commit, tag and *Release #5*, but
+        *Installed from: Unknown*, on 15 December and again on 18 December. The device's log
+        (Console.app, filtered on `AppTransaction`) says why:
         - storekitd knew the app as a TestFlight app and asked for its app transaction with
           `CreateAppTransactionRequest(accountRequirement: …required(signIn: false, …))`.
-        - 5 ms later, too soon for a request to Apple, the app got "Failed to fetch
-          AppTransaction: Error Domain=SKInternalErrorDomain Code=13 … UserInfo={storefront-
-          country-code=USA, client-environment-type=Sandbox}".
+        - It then logged "Missing account token for AppTransaction request", and within 25 ms,
+          too soon for a request to Apple, the app got "Failed to fetch AppTransaction: Error
+          Domain=SKInternalErrorDomain Code=13 … UserInfo={storefront-country-code=USA,
+          client-environment-type=Sandbox}". On 15 December, the filter `SeeMyCICD` hid the
+          line about the token.
         - Apple doesn't document the code. *Medien & Käufe* is signed in, with Switzerland, and
-          no sandbox account is signed in under *Entwicklung*. The app is new and this is its
-          first TestFlight build, so Apple's side is the likeliest cause. Try again on
-          16 December: close the app completely, then open it.
+          no sandbox account is signed in under *Entwicklung*.
+        - Others see the same: a TestFlight install on iOS 26.6 logged the same two lines, and
+          later reads were throttled, so retrying doesn't help
+          ([mobile-app-qa-sdk#5](https://github.com/monjar/mobile-app-qa-sdk/pull/5)).
         - The app said only "Unknown", because the probe dropped StoreKit's error.
+        - docs/code.md lists the issue under *Known limits*, and *Later* has a workaround.
   - [ ] `v1.0.5` with the probe that passes StoreKit's error on: *How it got here* then says
         "The system couldn't tell." and why, e.g. `StoreKit: SKInternalErrorDomain 13`.
 
@@ -621,6 +627,20 @@ holds exists.
       configuration the pattern misses stays runtime, which is the safe side. GitHub's preset
       auto-triage rule then dismisses low-impact alerts about the build tools.
 - [ ] A link from the app to its build's attestation.
+- [ ] Optionally, work around StoreKit's failure on TestFlight (Stage 5, *Installed from*), as
+      [mobile-app-qa-sdk#5](https://github.com/monjar/mobile-app-qa-sdk/pull/5) does, in
+      `AppTransactionProbe.swift` alone. First check on each new iPadOS whether StoreKit still
+      fails.
+      - A build that carries `embedded.mobileprovision` is a development or ad hoc build, and
+        the probe can say so without asking StoreKit. That would probably also fix a build that
+        Xcode installs on a device: StoreKit likely reports `.sandbox` for it, which the app
+        shows as TestFlight. Check that first.
+      - If `AppTransaction` fails, the last path component of `Bundle.main.appStoreReceiptURL`
+        decides, whether the file exists or not: `sandboxReceipt` is TestFlight, `receipt` the
+        App Store. The note then says that the receipt's name decided, and why StoreKit couldn't.
+      - Apple deprecated `appStoreReceiptURL` in iOS 18, and the deployment target is 18.2, so
+        calling it directly adds a warning. Calling it through a protocol should avoid that.
+        Check it in the build.
 - [ ] Add `java-kotlin` back to `codeql.yml` once CodeQL supports Kotlin 2.5.
 - [ ] Move CI to Xcode 27 before April 2027. From then, App Store Connect takes only builds made
       with the iOS 27 SDK (warning 90725 on build 5, Stage 5). If CodeQL supports Xcode 27's
