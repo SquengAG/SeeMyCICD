@@ -78,8 +78,9 @@ secret and variable names below are proposals that Stages 4 and 5 will settle.
       the iOS icons (default, dark and tinted), Android's adaptive icon with its monochrome
       layer, and Play's 512 × 512 icon and 1024 × 500 feature graphic. What is where:
       [brand/README.md](brand/README.md).
-- [ ] Screenshots for both stores, after Stages 4 and 5, so the build passport shows a real
-      release:
+- [x] Screenshots for both stores, after Stages 4 and 5, so the build passport shows a real
+      release. Taken on 21 December 2026 from build 7: `brand/play/screenshots/` and
+      `brand/app-store/screenshots/`, three each. How: [brand/README.md](brand/README.md).
   - Play: a build installed from the internal track, on an Android phone or the emulator.
     Play takes phone screenshots only in 9:16, e.g. 1080 × 1920, which today's phones aren't,
     so use an emulator with a 9:16 screen. Tablet and foldable screenshots are optional. Paul's
@@ -189,6 +190,8 @@ holds exists.
       draft on 11 December 2026 with the texts from [docs/store-texts.md](docs/store-texts.md),
       the icon and the feature graphic. Only the screenshots are missing: at least two, from a
       phone or a tablet.
+  - [ ] Upload the three PNGs in `brand/play/screenshots/` as *Phone screenshots*, in their
+        order, and save.
 - [x] Complete *App content* (all eleven declarations saved on 10 December 2026):
   - privacy policy: `https://www.squeng.com/seemycicd`
   - ads: none
@@ -295,6 +298,9 @@ holds exists.
       The icon comes with the build. The texts from [docs/store-texts.md](docs/store-texts.md)
       were entered on 11 December 2026: the subtitle under *App Information*, the rest on the
       version page. Only the screenshots are missing.
+  - [ ] Upload the three PNGs in `brand/app-store/screenshots/` on the version page, under
+        *iPhone*, in the slot *iPhone with Dynamic Island (medium display)*, in their order,
+        and save.
 
 ## ✅ Stage 4: the Android release lane (Claude)
 
@@ -598,7 +604,7 @@ holds exists.
 The order, agreed on 21 December 2026: the licences, then `v1.0.6`, then the screenshots of that
 build (Stage 3), then `promote.yml`, and then the App Store.
 
-- [ ] Before the first production release, list the third-party licences in the app. Ktor,
+- [x] Before the first production release, list the third-party licences in the app. Ktor,
       kotlinx and AndroidX are under Apache 2.0, which asks a distributed binary to carry
       their licence and notices. Neither store asks for it.
   - [x] Built on 21 December 2026 with AboutLibraries 15.3.0, which both builds run: *Open-source
@@ -610,10 +616,11 @@ build (Stage 3), then `promote.yml`, and then the App Store.
         emulator on 21 December 2026: the list, the texts of both licences, and the back
         gesture work. That check found that AboutLibraries' *View license* opened apache.org in
         the browser instead of the text, so a tap on a library now opens a dialog with the text.
-  - [ ] Check build 7 (`v1.0.6`): on the Pixel from the internal track and on the iPad from
-        TestFlight, *Open-source licenses* lists the libraries, and a tap shows a licence's
-        text. The iOS screen has been seen in no build yet, and the Android one only on the
-        emulator.
+  - [x] `v1.0.6` (21 December 2026): release run 7
+        ([50778776681](https://github.com/SquengAG/SeeMyCICD/actions/runs/50778776681)) on
+        `1ee50c6`, every job in its first attempt, in 11½ minutes. Build 7 passes on the Pixel
+        from the internal track and on the iPad mini from TestFlight: *Open-source licenses*
+        lists the libraries, a tap shows a licence's text, and back returns to the passport.
 - [ ] `promote.yml`: `workflow_dispatch`, in environment `production`. It promotes the build from
       Play's internal track to production as a staged rollout, through the Play Developer API
       like the upload (`edits.tracks.update` with `status: inProgress` and a `userFraction`),

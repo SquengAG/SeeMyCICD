@@ -93,6 +93,9 @@ To see the app, install the Simulator build with `xcrun simctl install`, or the 
   and `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO`. After the iOS app has run from
   Android Studio, check `git diff` on that file before staging, and restore it only once Android
   Studio has closed the project.
+- **Xcode 27 has no Simulator app.** Its simulators open in DeviceHub
+  (`Xcode.app/Contents/Applications/DeviceHub.app`), so `open -a Simulator` fails. `simctl`
+  still boots, installs, launches and takes screenshots, but can't scroll or tap.
 - **"No such module 'SharedLogic'" from SourceKit is a false alarm.** The framework only exists
   once Gradle has built it during the Xcode build, and `xcodebuild` succeeds.
 - **CodeQL doesn't support Kotlin 2.5 yet.** In December 2026 it handled Kotlin 1.8.0 to 2.4.x,
