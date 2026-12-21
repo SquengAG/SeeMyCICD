@@ -176,9 +176,10 @@ in the iOS framework.
   rather than being a suspend function, which is the simplest contract to implement from Swift.
   The Kotlin half wraps it in `suspendCoroutine`. On the Simulator, where `AppTransaction` fails
   when the app wasn't launched from Xcode, the probe falls back to "development machine". On a
-  device, it passes on why StoreKit couldn't tell, e.g. `StoreKit: SKInternalErrorDomain 13`,
-  which *How it got here* shows in its note. The first TestFlight build only said "Unknown",
-  and finding the reason took the device's log in Console.app. That reason is StoreKit's
+  device, it passes on StoreKit's error, which *How it got here* shows in its note: an
+  underlying error's domain and code if StoreKit attaches one, otherwise the `StoreKitError`
+  itself, such as `StoreKit: unknown`. The first TestFlight build only said "Unknown", and
+  finding the reason took the device's log in Console.app. That reason is StoreKit's
   (*Known limits*).
 
 ### Composition roots
@@ -331,5 +332,6 @@ The tests use hand-written fakes (`Fixtures.kt`), no mocking library, and a fixe
 - The app can't tell which Play track it came from. That's not a bug, it's the point.
 - On iOS, a TestFlight install says "Installed from: Unknown". In December 2026, StoreKit
   failed to read its `AppTransaction`: storekitd logged "Missing account token for
-  AppTransaction request", the app got `SKInternalErrorDomain 13`, and retries are throttled.
-  The note shows StoreKit's reason. TODO.md, *Later*, has a workaround.
+  AppTransaction request", then `SKInternalErrorDomain 13`, and retries are throttled. The app
+  receives only `StoreKitError.unknown`, so its note says `StoreKit: unknown`, and the code is
+  in the device's log alone. TODO.md, *Later*, has a workaround.

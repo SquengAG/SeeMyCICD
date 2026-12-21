@@ -14,7 +14,7 @@ Store and account rules change, so recheck them before acting on them.
 
 See [docs/code.md](docs/code.md).
 
-## Stage 2b: quality and security basics
+## ✅ Stage 2b: quality and security basics
 
 Added on 8 December 2026, before the stores, so the pipeline that will ship the apps is watched
 from the start.
@@ -293,7 +293,7 @@ holds exists.
       were entered on 11 December 2026: the subtitle under *App Information*, the rest on the
       version page. Only the screenshots are missing.
 
-## Stage 4: the Android release lane (Claude)
+## ✅ Stage 4: the Android release lane (Claude)
 
 - [x] Before the first build reaches a store, keep runs from forks out of the live pipeline
       (decided and done on 11 December 2026; see [docs/code.md](docs/code.md)). A pull request
@@ -430,7 +430,7 @@ holds exists.
         `release.yml` wrote them. A new install is 1.26 MB, an update from build 1 is 138 KB.
   - [x] Paul's Pixel 7a updated from Play to 1.0.1 (build 2).
 
-## Stage 5: the iOS release lane (Claude)
+## ✅ Stage 5: the iOS release lane (Claude)
 
 - [x] An `ios` job in `release.yml`, on `macos-26` with Xcode 26.6, in environment `testing`
       (written on 15 December 2026, signing by hand since the first run):
@@ -582,8 +582,13 @@ holds exists.
           ([mobile-app-qa-sdk#5](https://github.com/monjar/mobile-app-qa-sdk/pull/5)).
         - The app said only "Unknown", because the probe dropped StoreKit's error.
         - docs/code.md lists the issue under *Known limits*, and *Later* has a workaround.
-  - [ ] `v1.0.5` with the probe that passes StoreKit's error on: *How it got here* then says
-        "The system couldn't tell." and why, e.g. `StoreKit: SKInternalErrorDomain 13`.
+  - [x] `v1.0.5` with the probe that passes StoreKit's error on (18 December 2026): release
+        run 6 ([50282333311](https://github.com/SquengAG/SeeMyCICD/actions/runs/50282333311))
+        on `e3f7750`, every job in its first attempt, in 16 minutes, about 5 of them waiting for
+        a macOS runner. Apple warned 90725 again. On the iPad mini, build 6 says *Installed from:
+        Unknown* and "The system couldn't tell. (StoreKit: unknown)". StoreKit throws
+        `StoreKitError.unknown`, which carries no underlying error, so the
+        `SKInternalErrorDomain 13` is only in the device's log.
 
 ## Stage 6: promotion (Claude, then Paul)
 
