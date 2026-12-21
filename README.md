@@ -61,7 +61,7 @@ flowchart TD
 | Supply-chain rating: [`scorecard.yml`](.github/workflows/scorecard.yml), OpenSSF Scorecard | push to `main`, Mondays | ✅ |
 | The build passport app (see [Architecture](#architecture)) | | ✅ |
 | Release to Play's internal track and TestFlight: [`release.yml`](.github/workflows/release.yml) | tag `v*` | ✅ |
-| Promotion to Play's production track: [`promote.yml`](.github/workflows/promote.yml) | by hand, from a release's tag, behind an approval | built, first run with `v1.0.7` |
+| Promotion to Play's production track: [`promote.yml`](.github/workflows/promote.yml) | by hand, from a release's tag, behind an approval | built; 1.0.7, the first production release, went through Play Console |
 | Submission to the App Store | by hand, in App Store Connect | planned |
 
 The planned stages, and what has to be set up by hand for them, are in [TODO.md](TODO.md).
@@ -140,8 +140,12 @@ production. It builds nothing, so production users get the very binary the teste
   act as the service account that may release to production.
 - **A staged rollout:** the first run from a tag puts the build on production for that share
   of users, and Google reviews it. Later runs from the same tag raise the share, complete the
-  rollout at 100 %, or halt it. An app's very first production release can't be staged, and
-  goes to everyone.
+  rollout at 100 %, or halt it.
+- **Updates only:** an app's very first production release can't be staged, and goes to
+  everyone. And as long as Play has never published an app, its API takes no production
+  release at all, so the first one is made in Play Console
+  ([docs/adopting.md](docs/adopting.md#the-first-production-release)). SeeMyCICD's, 1.0.7
+  (build 8), went that way on 21 December 2026.
 - **No restarted reviews:** while Google reviews an earlier change, a run fails instead of
   cancelling that review, which is what Play's API would do by default.
 

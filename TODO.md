@@ -192,9 +192,16 @@ holds exists.
       phone or a tablet.
   - [x] Uploaded the three PNGs in `brand/play/screenshots/` as phone screenshots, in their
         order, on 21 December 2026: *Mehr Nutzer gewinnen* → the store listing → *Bearbeiten*,
-        then the screenshots under the graphics, and **Als Entwurf speichern**. Not *Weiter*,
-        which leads on towards review: the listing goes to review with the first production
-        release.
+        then the screenshots under the graphics, and **Als Entwurf speichern**.
+  - [x] Finished the listing with **Weiter** later that day, because a draft doesn't count:
+        the dashboard kept *Store-Eintrag einrichten* open, and Play wouldn't save the first
+        production release ("Füge zum Speichern eine vollständige Beschreibung hinzu",
+        although the description was there). *Weiter* leads to *Bewerten* and a declaration
+        about AI: **Assets als mit KI erstellt oder bearbeitet kennzeichnen**, then the icon
+        and the feature graphic, whose geometry Claude wrote. Play asks about no other asset,
+        and shows the label in the store. Then **Speichern**: the change waits in
+        *Veröffentlichungen – Übersicht*, and went to review with the first production
+        release (Stage 6).
 - [x] Complete *App content* (all eleven declarations saved on 10 December 2026):
   - privacy policy: `https://www.squeng.com/seemycicd`
   - ads: none
@@ -643,15 +650,43 @@ build (Stage 3), then `promote.yml`, and then the App Store.
   - Tested on 21 December 2026 against a fake Play API: the first release at 100% and refused
     at 10%, an update at 10%, raised to 50%, halted, an unknown version, a completed release,
     a review under way, and a commit that Play won't send for review. zizmor finds nothing.
-- [ ] Production's countries: **Switzerland only**, before the first run. Probably *Testen und
-      veröffentlichen* → *Produktion* → *Länder/Regionen* (unverified).
-- [ ] Tag `v1.0.7` (build 8), the first release that contains `promote.yml`, and check build 8
-      on the Pixel and the iPad as usual.
-- [ ] Run *Promote* from tag `v1.0.7` with **100%**, and approve it for the `production`
-      environment. Google then reviews the release and the store listing, which can take
-      days; Play Console shows where it stands. If the run warns that it committed without
-      sending anything for review, send the changes from *Veröffentlichungen – Übersicht*.
-- [ ] A later version shows the staged rollout: from its tag, 10%, then 50%, then 100%.
+- [x] Production's countries: **Switzerland only**, before the first run (21 December 2026):
+      *Produktion* → *Länder/Regionen*, which now shows *Ausgerichtet (1)*: *Schweiz*. Until
+      Google has reviewed the app, testers see it as "com.squeng.seemycicd (unreviewed)".
+- [x] `v1.0.7` (21 December 2026), the first release that contains `promote.yml`: release run 8
+      ([50814105784](https://github.com/SquengAG/SeeMyCICD/actions/runs/50814105784)) on
+      `9686b04`. In the first attempt, *Test / iOS (macOS)* got no macOS runner within 15
+      minutes ("not acquired by Runner", with GitHub's notice about macOS arm64 capacity),
+      so the release jobs were skipped. *Re-run failed jobs*: the second attempt passed, the
+      TestFlight job after another 5 minutes' wait for a runner. Build 8 passes on the Pixel
+      from the internal track.
+  - [ ] Build 8 on the iPad mini from TestFlight.
+- [x] Ran *Promote* from tag `v1.0.7` with **100%** and approved it (run
+      [50823735797](https://github.com/SquengAG/SeeMyCICD/actions/runs/50823735797)). It failed
+      at the track update with "Only releases with status draft may be created on draft
+      app.": as long as Play has never published an app, its API takes no production release
+      but a draft. The internal track is the exception. Nothing changed on Play, because the
+      edit was never committed. The workflow now explains this error.
+- [x] So the first production release was made in Play Console (21 December 2026), as
+      [docs/adopting.md](docs/adopting.md#the-first-production-release) describes:
+  - *Testen und veröffentlichen* → *Testen* → *Interner Test* → the release 1.0.7 (8) →
+    **Release hochstufen** → **Produktion**, which copies the bundle, the name and the notes.
+    *Weiter* listed two errors first, the dashboard's open steps and the full description,
+    which both came from the unfinished store listing (Stage 3). Once it was finished, the
+    production draft was under *Produktion* → *Release bearbeiten* → *Weiter*, with only the
+    warning about native code without symbols (docs/adopting.md, *The first release*), then
+    **Speichern**.
+  - *Veröffentlichungen – Übersicht* listed exactly what goes to review: production 1.0.7 (8)
+    (*Vollständigen Roll-out starten*), the country Switzerland, the store listing (en-US),
+    seven *App content* declarations and the category. The other four declarations are
+    listed under *Deine Angaben*, which Google considers but doesn't publish. Sent for
+    review, with quick pre-checks of 14 minutes at most first.
+  - *Verwaltete Veröffentlichung* stays off: an approved change goes live at once, so an
+    update that `promote.yml` sends needs no click in Play Console.
+  - [ ] Google's review, which can take days for a new app. Afterwards, Play shows SeeMyCICD
+        in Switzerland under its own name, no longer "com.squeng.seemycicd (unreviewed)".
+- [ ] A later version is `promote.yml`'s first run to reach Play, and shows the staged rollout:
+      from its tag, 10%, then 50%, then 100%.
 - [ ] Submit to the App Store by hand the first time: metadata, screenshots, review notes, and a
       phased release. First change the version page's version from 1.0.0 to 1.0.7, so both
       stores get the same version, and submit build 8 (Stage 3).

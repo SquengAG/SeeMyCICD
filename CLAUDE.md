@@ -148,6 +148,15 @@ To see the app, install the Simulator build with `xcrun simctl install`, or the 
   "principal not found". On 2026-12-15 that failed the first automatic upload.
   `GET /repos/SquengAG/SeeMyCICD/actions/oidc/customization/sub` shows the prefix, without
   signing in.
+- **Play's API can't make an app's first production release.** On 2026-12-21, *Promote* #1
+  failed at the track update with "Only releases with status draft may be created on draft
+  app.": until Play has published an app once, production takes nothing but drafts, whereas the
+  internal track takes releases from the start. Nothing changed on Play, because the edit was
+  never committed. The first release was promoted in Play Console instead (docs/adopting.md,
+  *The first production release*); `promote.yml` does the updates. On the way, Play refused to
+  save the release with "Füge zum Speichern eine vollständige Beschreibung hinzu", although
+  the description was there: a store listing saved as a draft counts as unfinished until it's
+  finished with *Weiter*.
 - **A network that intercepts HTTPS breaks the live pipeline.** A captive portal, for example,
   answers with the wrong certificate. The app then shows the certificate error in the section's
   note. That isn't a bug. A lossy network makes it time out after 15 seconds instead ("Request

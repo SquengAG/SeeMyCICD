@@ -143,7 +143,8 @@ Copy `.github/` and `SECURITY.md`:
     not found".
 - `workflows/promote.yml`: Play's internal track to production, started by hand from a
   release's tag. It needs the `production` environment, with a required reviewer, and its own
-  service account (Stage 3 of [TODO.md](../TODO.md)).
+  service account (Stage 3 of [TODO.md](../TODO.md)). It does the updates: the app's first
+  production release is made in Play Console ([below](#the-first-production-release)).
 - `dependabot.yml`: version updates
 - `SECURITY.md`: how to report a vulnerability. Rewrite it for your app (see below).
 - the signing patterns at the end of `.gitignore` (`*.jks`, `*.keystore`, `*.p8`, `*.p12`,
@@ -385,6 +386,33 @@ Then check:
   (Play does both by itself). Neither shows on the app's dashboard: Play App Signing is on the
   page that replaced *App integrity*, which links to it, and the verification is in the
   account's settings, outside any app. [TODO.md](../TODO.md), Stage 3, has the paths.
+
+## The first production release
+
+Play's API can't make an app's first production release either. As long as Play has never
+published the app, it takes nothing but drafts on production, and `promote.yml` stops with
+"Only releases with status draft may be created on draft app." without changing anything. So
+the first production release, too, takes a few clicks, and from the second on, `promote.yml`
+does the work:
+
+1. Set production's countries.
+2. Finish the store listing with *Next*, not *Save as draft*. A listing saved as a draft leaves
+   the dashboard's store listing step open, and Play then refuses to save the release, with
+   "Add a full description to save" even when there is one. The page after *Next* asks
+   whether assets were made or edited with AI (below). Then *Save*.
+3. *Internal testing* → the release → *Promote release* → *Production*. Play copies the
+   bundle, the release's name and its notes. *Next*, then *Save*.
+4. *Publishing overview*: check the list of changes, and send them for review. It holds the
+   release, the countries, the store listing, the *App content* declarations and the store
+   settings. Leave managed publishing off, so that approved changes go live without another
+   click, `promote.yml`'s updates included.
+
+SeeMyCICD's went that way on 21 December 2026, in Play Console's German UI, so the labels above
+are translations. [TODO.md](../TODO.md), Stage 6, has the German ones.
+
+- **AI-made assets.** Play asks whether the icon and the feature graphic were made or edited
+  with AI, and labels in the Play Store those you declare. The declaration is yours. SeeMyCICD
+  declares both, because an AI wrote their geometry.
 
 ## Reading Scorecard's score
 

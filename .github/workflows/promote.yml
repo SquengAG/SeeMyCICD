@@ -12,6 +12,8 @@ name: Promote
 #   complete the rollout (100%) or halt it.
 #
 # Play stages updates only: an app's first production release goes to everyone at once (100%).
+# And as long as Play has never published the app, its API takes no production release at all,
+# so that first one is made in Play Console (docs/adopting.md, The first production release).
 # A new version's first run sends it to Google's review, and the rollout starts once Google
 # approves it.
 
@@ -97,13 +99,18 @@ jobs:
         api="https://androidpublisher.googleapis.com/androidpublisher/v3/applications/$PACKAGE_NAME"
         # A request to the API. If Play refuses, the log shows Play's reason.
         play() {
-          local response
+          local response message
           if response=$(curl --silent --show-error --fail-with-body \
               --header "Authorization: Bearer $ACCESS_TOKEN" "$@"); then
             printf '%s\n' "$response"
           else
             printf '%s\n' "$response" >&2
-            echo "::error::Play: $(jq --raw-output '.error.message // empty' <<< "$response" 2> /dev/null)" >&2
+            message=$(jq --raw-output '.error.message // empty' <<< "$response" 2> /dev/null || true)
+            echo "::error::Play: $message" >&2
+            # "Only releases with status draft may be created on draft app."
+            if [[ "$message" == *"draft app"* ]]; then
+              echo "::error::Play has never published this app, and its API can't change that. Make the first production release in Play Console (docs/adopting.md, The first production release); this workflow does the updates." >&2
+            fi
             return 1
           fi
         }
@@ -152,7 +159,7 @@ jobs:
             fraction= ;;
           *)
             if [[ $(jq '[.releases[]?] | length' <<< "$production") == 0 ]]; then
-              echo "::error::Play stages updates only. The app's first production release goes to everyone: run again with 100%."
+              echo "::error::Play stages updates only, and production has no release yet. Run again with 100%, or, if Play has never published the app, make its first production release in Play Console."
               exit 1
             fi
             new_status=inProgress
