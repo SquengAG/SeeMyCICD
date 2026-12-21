@@ -6,8 +6,8 @@ the same thing. The [MIT License](../LICENSE) doesn't cover these texts (see the
 [README](../README.md#licence)).
 
 Entered on 11 December 2026: in App Store Connect, the subtitle under *App Information* and the
-rest on the version page; in Play Console, the default store listing, saved as a draft, which
-waits for the screenshots.
+rest on the version page; in Play Console, the default store listing, saved as a draft. The
+screenshots followed on 21 December 2026, from [brand/](../brand/README.md#store-screenshots).
 
 ## Rules
 

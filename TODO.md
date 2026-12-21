@@ -55,7 +55,7 @@ Paul, by hand:
       (moved up from Stage 3, for Scorecard's Branch-Protection check). See
       [docs/adopting.md](docs/adopting.md#a-ruleset-on-main).
 
-## Stage 3: accounts, stores and settings (Paul, by hand)
+## ✅ Stage 3: accounts, stores and settings (Paul, by hand)
 
 Squeng AG's developer accounts with Apple and Google exist, and the company's other apps share
 them. This stage covers SeeMyCICD's own part, in the order of what each step waits for. It runs
@@ -185,13 +185,16 @@ holds exists.
 - [x] *Store settings* (10 December 2026): category **Software & Demos** (*Libraries & Demo*;
       Play has no developer tools category), no tags; contact email `seemycicd@squeng.com`,
       website `https://www.squeng.com/seemycicd`, no phone number; external marketing on.
-- [ ] Main store listing: the name, a short description (80 characters at most) and a full one,
+- [x] Main store listing: the name, a short description (80 characters at most) and a full one,
       the icon and the feature graphic from `brand/play/`, and the screenshots. Saved as a
       draft on 11 December 2026 with the texts from [docs/store-texts.md](docs/store-texts.md),
       the icon and the feature graphic. Only the screenshots are missing: at least two, from a
       phone or a tablet.
-  - [ ] Upload the three PNGs in `brand/play/screenshots/` as *Phone screenshots*, in their
-        order, and save.
+  - [x] Uploaded the three PNGs in `brand/play/screenshots/` as phone screenshots, in their
+        order, on 21 December 2026: *Mehr Nutzer gewinnen* → the store listing → *Bearbeiten*,
+        then the screenshots under the graphics, and **Als Entwurf speichern**. Not *Weiter*,
+        which leads on towards review: the listing goes to review with the first production
+        release.
 - [x] Complete *App content* (all eleven declarations saved on 10 December 2026):
   - privacy policy: `https://www.squeng.com/seemycicd`
   - ads: none
@@ -294,13 +297,16 @@ holds exists.
       track, with automatic distribution, so every build CI uploads reaches it. Its one tester
       is Paul, whose test device is an iPad mini: iPadOS runs the iPhone-only app in its
       compatibility mode.
-- [ ] The product page: subtitle, promotional text, description, keywords and the screenshots.
+- [x] The product page: subtitle, promotional text, description, keywords and the screenshots.
       The icon comes with the build. The texts from [docs/store-texts.md](docs/store-texts.md)
       were entered on 11 December 2026: the subtitle under *App Information*, the rest on the
       version page. Only the screenshots are missing.
-  - [ ] Upload the three PNGs in `brand/app-store/screenshots/` on the version page, under
-        *iPhone*, in the slot *iPhone with Dynamic Island (medium display)*, in their order,
-        and save.
+  - [x] Uploaded the three PNGs in `brand/app-store/screenshots/` on 21 December 2026: version
+        1.0.0's page, *Vorschauen und Screenshots*, *iPhone*, slot **iPhone mit Dynamic Island
+        (mittleres Display)**, in their order. App Store Connect saves screenshots as they
+        upload, so *Sichern* stays disabled; a reload shows them. The *grosses Display* slot
+        stays empty, and Apple scales these up for it. *Zur Prüfung hinzufügen* waits for
+        Stage 6.
 
 ## ✅ Stage 4: the Android release lane (Claude)
 
