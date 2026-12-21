@@ -23,6 +23,11 @@ struct ContentView: View {
                         ProgressView()
                     }
                 }
+                Section {
+                    NavigationLink("Open-source licenses") {
+                        LicensesView()
+                    }
+                }
             }
             .navigationTitle("SeeMyCICD")
             .refreshable {

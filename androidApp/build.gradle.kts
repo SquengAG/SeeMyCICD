@@ -1,13 +1,38 @@
+import com.mikepenz.aboutlibraries.plugin.StrictMode
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeCompiler)
+    alias(libs.plugins.aboutLibrariesAndroid)
 }
 
 kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.JVM_11
+    }
+}
+
+// The third-party libraries in the app and their licences, which the app lists under
+// "Open-source licenses". AboutLibraries' Android plugin collects them from each variant's
+// runtime classpath into the resource raw/aboutlibraries.json. sharedLogic does the same for the
+// iOS framework; keep the two configurations alike.
+aboutLibraries {
+    // No network: the licence texts come from the repository, and a build doesn't spend GitHub
+    // API requests.
+    offlineMode = true
+    collect {
+        configPath = layout.settingsDirectory.dir("aboutlibraries")
+        // BOMs only align versions; they ship no code.
+        includePlatform = false
+    }
+    // A library under any other licence fails the build, so a new one is looked at before it
+    // ships. MIT asks for the holder's copyright notice, which the plugin doesn't record, so
+    // aboutlibraries/licenses/MIT.json carries slf4j's, and MIT is allowed for slf4j only.
+    license {
+        strictMode = StrictMode.FAIL
+        allowedLicenses.add("Apache-2.0")
+        allowedLicensesMap = mapOf("MIT" to listOf("org.slf4j"))
     }
 }
 
@@ -29,6 +54,8 @@ dependencies {
     implementation(project(":sharedUI"))
 
     implementation(libs.androidx.activity.compose)
+    implementation(libs.compose.material3)
+    implementation(libs.aboutlibraries.composeM3)
 
     implementation(libs.compose.uiToolingPreview)
     debugImplementation(libs.compose.uiTooling)

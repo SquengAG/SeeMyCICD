@@ -1,5 +1,6 @@
 package com.squeng.seemycicd
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -11,7 +12,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            App { AndroidComposition.presenter(applicationContext) }
+            App(
+                presenter = { AndroidComposition.presenter(applicationContext) },
+                onShowLicenses = { startActivity(Intent(this, LicensesActivity::class.java)) },
+            )
         }
     }
 }

@@ -82,7 +82,10 @@ secret and variable names below are proposals that Stages 4 and 5 will settle.
       release:
   - Play: a build installed from the internal track, on an Android phone or the emulator.
     Play takes phone screenshots only in 9:16, e.g. 1080 × 1920, which today's phones aren't,
-    so use an emulator with a 9:16 screen. Tablet and foldable screenshots are optional.
+    so use an emulator with a 9:16 screen. Tablet and foldable screenshots are optional. Paul's
+    Mac has one since 21 December 2026: the AVD `SeeMyCICD_9x16` (1080 × 1920, 420 dpi,
+    Android 17 with Google Play), which can install the build from the internal track once
+    signed in to a tester's Google account.
   - App Store: there is no iPhone, and the iPad mini can't take iPhone-sized screenshots. So a
     Release build in the iPhone 17 Pro Simulator (1206 × 2622), given a real release run's
     values through the `GITHUB_*` variables. Only the install channel differs from a TestFlight
@@ -592,6 +595,25 @@ holds exists.
 
 ## Stage 6: promotion (Claude, then Paul)
 
+The order, agreed on 21 December 2026: the licences, then `v1.0.6`, then the screenshots of that
+build (Stage 3), then `promote.yml`, and then the App Store.
+
+- [ ] Before the first production release, list the third-party licences in the app. Ktor,
+      kotlinx and AndroidX are under Apache 2.0, which asks a distributed binary to carry
+      their licence and notices. Neither store asks for it.
+  - [x] Built on 21 December 2026 with AboutLibraries 15.3.0, which both builds run: *Open-source
+        licenses* at the end of the passport, 122 libraries on Android and 26 on iOS, with the
+        texts from `aboutlibraries/licenses/`. A licence other than Apache-2.0, or MIT outside
+        slf4j, fails the build. No library ships a NOTICE file. How it works:
+        [docs/code.md](docs/code.md#open-source-licences).
+  - [x] Checked the R8 release build (1.0.6, build 7, signed with a throwaway key) on a 9:16
+        emulator on 21 December 2026: the list, the texts of both licences, and the back
+        gesture work. That check found that AboutLibraries' *View license* opened apache.org in
+        the browser instead of the text, so a tap on a library now opens a dialog with the text.
+  - [ ] Check build 7 (`v1.0.6`): on the Pixel from the internal track and on the iPad from
+        TestFlight, *Open-source licenses* lists the libraries, and a tap shows a licence's
+        text. The iOS screen has been seen in no build yet, and the Android one only on the
+        emulator.
 - [ ] `promote.yml`: `workflow_dispatch`, in environment `production`. It promotes the build from
       Play's internal track to production as a staged rollout, through the Play Developer API
       like the upload (`edits.tracks.update` with `status: inProgress` and a `userFraction`),
@@ -600,10 +622,6 @@ holds exists.
       phased release. First change the version page's version from 1.0.0 to the submitted
       build's (Stage 3).
 - [ ] Optionally, automate App Store submission through the App Store Connect API.
-- [ ] Before the first production release, list the third-party licences in the app. Ktor,
-      kotlinx and AndroidX are under Apache 2.0, which asks a distributed binary to carry
-      their licence and notices. AboutLibraries generates the list from Gradle, and its
-      output can feed both UIs.
 
 ## Later
 

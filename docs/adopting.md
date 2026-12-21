@@ -113,6 +113,13 @@ repository (see below).
 Replace the icons, which are SeeMyCICD's. [brand/README.md](../brand/README.md) lists every
 file and the rules each must follow, such as no alpha channel in the iOS icon.
 
+Keep the *Open-source licenses* screen, because your app passes on other people's code too, and
+their licences ask for it ([code.md](code.md#open-source-licences)). Your dependencies may bring
+licences other than Apache-2.0 and MIT. The build then fails and names them: read each licence,
+add its text to `aboutlibraries/licenses/`, and allow it in `androidApp/build.gradle.kts` and
+`sharedLogic/build.gradle.kts`. `MIT.json` carries slf4j's copyright notice, which is right
+only for slf4j.
+
 ## B. Just the `.github/` directory
 
 Copy `.github/` and `SECURITY.md`:

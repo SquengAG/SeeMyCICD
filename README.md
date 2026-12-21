@@ -17,6 +17,8 @@ The app itself is a *build passport*. It shows:
   [Known limits](docs/code.md#known-limits))
 - **Live pipeline:** the repository's newest workflow runs, read from GitHub's API, with the run
   that built this binary highlighted, and whether a newer release build has been uploaded
+- **Open-source licenses:** the third-party libraries in the binary, each with its licence,
+  listed by the build itself
 
 Every stage of the pipeline changes what it shows.
 
@@ -31,6 +33,8 @@ Logic is shared, UI is native on each platform (this is not a Compose Multiplatf
 - [`iosApp`](./iosApp) is the SwiftUI app. Its *Compile Kotlin Framework* build phase runs
   `./gradlew :sharedLogic:embedAndSignAppleFrameworkForXcode`, so Xcode builds the Kotlin
   framework itself.
+- [`aboutlibraries`](./aboutlibraries/licenses) holds the texts of the licences the apps'
+  third-party libraries are under.
 
 ## The pipeline
 
@@ -87,6 +91,9 @@ Around the workflows:
   can't work out from a Gradle build by itself. `dependency-submission.yml` resolves the build
   and submits it. The iOS app has no Swift packages: everything it depends on comes through
   Gradle.
+- **Licences:** each build lists its third-party libraries and their licences for the apps'
+  licences screen, and fails on a licence nobody has approved yet, so CI stops a Dependabot
+  update that brings one in ([code.md](docs/code.md#open-source-licences)).
 - **[OpenSSF Scorecard](https://scorecard.dev)** rates all of the above, weekly, and its
   findings appear in the Security tab next to CodeQL's.
 - **[SECURITY.md](SECURITY.md)** says how to report a vulnerability: in a public issue for the

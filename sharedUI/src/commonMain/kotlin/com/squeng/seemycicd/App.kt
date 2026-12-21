@@ -17,6 +17,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,19 +34,23 @@ import com.squeng.seemycicd.presentation.PassportPresenter
 import com.squeng.seemycicd.presentation.PassportRow
 import com.squeng.seemycicd.presentation.PassportSection
 
-/** [presenter] is called once, when the view model is first created. */
+/**
+ * [presenter] is called once, when the view model is first created. [onShowLicenses] opens the
+ * list of third-party libraries, which the app module owns, because it's the app's build that
+ * knows them.
+ */
 @Composable
-fun App(presenter: () -> PassportPresenter) {
+fun App(presenter: () -> PassportPresenter, onShowLicenses: () -> Unit) {
     val viewModel = viewModel { PassportViewModel(presenter()) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     MaterialTheme {
-        PassportScreen(state, onRefresh = viewModel::refresh)
+        PassportScreen(state, onRefresh = viewModel::refresh, onShowLicenses = onShowLicenses)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PassportScreen(state: PassportUiState, onRefresh: () -> Unit) {
+fun PassportScreen(state: PassportUiState, onRefresh: () -> Unit, onShowLicenses: () -> Unit) {
     val uriHandler = LocalUriHandler.current
     PullToRefreshBox(
         // The first load has its own progress bar, in the Live pipeline section.
@@ -72,6 +77,11 @@ fun PassportScreen(state: PassportUiState, onRefresh: () -> Unit) {
                     }
                 } else {
                     SectionCard(pipeline, uriHandler::openUri)
+                }
+            }
+            item {
+                TextButton(onClick = onShowLicenses) {
+                    Text("Open-source licenses")
                 }
             }
         }
@@ -177,6 +187,7 @@ private fun PassportScreenPreview() {
                 ),
             ),
             onRefresh = {},
+            onShowLicenses = {},
         )
     }
 }

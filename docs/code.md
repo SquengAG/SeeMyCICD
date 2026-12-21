@@ -210,16 +210,21 @@ detail, link and highlighting. It produces three sections: *This build*, *How it
 - `PassportViewModel` holds a `StateFlow<PassportUiState>`. *This build* is there at once. The
   install source and the pipeline load in `viewModelScope`, and a refresh while one is running
   is ignored.
-- `App(presenter: () -> PassportPresenter)` creates the view model once, so rotation doesn't
-  create a new HTTP client. `PassportScreen` is stateless and has a preview.
+- `App(presenter: () -> PassportPresenter, onShowLicenses: () -> Unit)` creates the view model
+  once, so rotation doesn't create a new HTTP client. `PassportScreen` is stateless and has a
+  preview.
 - Pull to refresh is `PullToRefreshBox`. The first load shows the section's progress bar
   instead.
+- *Open-source licenses*, at the end, calls `onShowLicenses`, which `MainActivity` answers by
+  starting `androidApp`'s `LicensesActivity` ([below](#open-source-licences)).
 
 **iOS** (`iosApp`):
 
 - `ContentView` is a `List` of sections. The install source and the pipeline load in `.task`,
   and `.refreshable` gives pull to refresh.
 - Rows with a link are `Link`s, which open in Safari.
+- *Open-source licenses*, at the end, is a `NavigationLink` to `LicensesView`
+  ([below](#open-source-licences)).
 
 ## Kotlin and Swift
 
@@ -265,6 +270,8 @@ What shaped the Kotlin API that Swift sees:
   reports read well once Play deobfuscates them with the mapping file, which the AAB carries
   in its `BUNDLE-METADATA`. On 11 December 2026 a
   release build showed all three sections on an Android 16 phone, the live pipeline included.
+  The resource shrinker keeps the licence list, `raw/aboutlibraries.json`, because
+  `LicensesActivity` refers to it by its ID.
 
 To check a release build locally, sign it with a throwaway key, never the upload key:
 
@@ -312,13 +319,72 @@ The binary is then `<scratch>/SeeMyCICD.xcarchive/Products/Applications/SeeMyCIC
 and `xcrun nm -u` on it lists the system functions it calls: the way to check that it needs no
 privacy manifest (TODO.md, Stage 5).
 
+## Open-source licences
+
+Both apps contain other people's compiled code, and its licences come with conditions. Apache
+2.0, under which nearly all of it is, asks whoever passes the code on to give every recipient a
+copy of the licence, and the attribution notices a library ships. MIT asks for its copyright and
+permission notice in every copy. Neither store asks for a licences screen; the licences do, and
+the binary is what reaches the users. So each app lists its third-party libraries, each with its
+licence's text, under *Open-source licenses* at the end of the passport.
+
+[AboutLibraries](https://github.com/mikepenz/AboutLibraries) collects the lists while the apps
+build, from what each build resolves, so a Dependabot update can't leave them behind:
+
+- **Android:** AboutLibraries' Android plugin, on `:androidApp`, writes each variant's runtime
+  classpath into the resource `raw/aboutlibraries.json`: 122 libraries in December 2026.
+  `LicensesActivity` shows them with AboutLibraries' Material 3 list, and a tap on a library
+  shows its licence's text in a dialog (`LibraryDetailMode.Dialog`). The list's default, a row
+  that expands, offers *View license*, which opens the licence's URL in a browser instead of
+  the text the build carries. It's an activity of its own, so the system's back gesture returns to the
+  passport, and `sharedUI` knows nothing of AboutLibraries. The plugin on `:sharedLogic` writes
+  a list for that library's Android resources too, but an app's resources win over a library's,
+  so the bundle carries `androidApp`'s list only.
+- **iOS:** the plugin, on `:sharedLogic`, exports `iosMain`'s dependencies, and
+  `generateThirdPartyLicenses` writes them into the framework, where Swift reads them as
+  `IosComposition.shared.thirdPartyLicenses`. `LicensesView` decodes that JSON with `Codable`,
+  so no AboutLibraries code ships on iOS. 26 libraries in December 2026. Two things about the
+  export:
+  - The plugin only reads configurations called `…CompileClasspath` or `…RuntimeClasspath`.
+    Kotlin/Native's are called `…CompileKlibraries`, so the plugin's own
+    `exportLibraryDefinitionsIosArm64` exports nothing. The export reads `iosMain`'s metadata
+    classpath instead (`variant = "metadataIosMain"`).
+  - That classpath can resolve other versions than the framework links: atomicfu 0.23.1 instead
+    of 0.33.0 in December 2026. So `generateThirdPartyLicenses` holds the export against
+    `iosArm64CompileKlibraries`, the device framework's libraries. It takes their versions,
+    leaves out what isn't linked, and fails on a linked library the export lacks. Kotlin's
+    standard library comes with the compiler rather than being resolved, and is listed too.
+
+The rules, the same on both platforms:
+
+- **No network.** `offlineMode` keeps the plugin from asking GitHub's API, which would count
+  against the 60 requests an hour, and SPDX for licence texts. The texts come from
+  [`aboutlibraries/licenses/`](../aboutlibraries/licenses): Apache 2.0 as apache.org publishes
+  it, and MIT as slf4j's own `LICENSE.txt`, because MIT's text carries the holder's copyright
+  notice, which the plugin doesn't record.
+- **Only licences someone has read.** Apache-2.0 is allowed, and MIT for slf4j alone
+  (`org.slf4j`, which Ktor brings on Android). A library under any other licence, or another MIT
+  library, fails the build: on Android through the plugin's strict mode, and on iOS through
+  `generateThirdPartyLicenses`, because the export checks nothing. So CI stops a Dependabot
+  update that brings one in. To let it in, read the licence, add its text to
+  `aboutlibraries/licenses/` (with the copyright notice, if the licence needs one), and allow it
+  in both `androidApp/build.gradle.kts` and `sharedLogic/build.gradle.kts`.
+- **No NOTICE files.** No library in either list ships one (checked in December 2026), so the
+  licence texts are all there is to pass on. Check a new library's jar or klib for
+  `META-INF/NOTICE*`.
+- **No BOMs** (`includePlatform = false`). They align versions and ship no code.
+
+The plugin resolves the classpaths while Gradle configures the build, which Gradle reports as
+"Configuration '…' was resolved during configuration time". That's a warning about the plugin's
+performance, not an error.
+
 ## Tests
 
 | Source set | Runs in CI on | Covers |
 |---|---|---|
 | `sharedLogic/commonTest` | Linux (JVM) and macOS (Kotlin/Native, iOS Simulator) | the domain rules, `ciProvenanceOf`, the GitHub adapter against `MockEngine` (requests, headers, every row of the mapping table above), the presenter's texts |
 | `sharedLogic/androidHostTest` | Linux | `classifyAndroidInstall` |
-| `sharedLogic/iosTest` | macOS | `IosPlatformFacts` with a given Info.plist, `xcodeVersionOf` |
+| `sharedLogic/iosTest` | macOS | `IosPlatformFacts` with a given Info.plist, `xcodeVersionOf`, the generated licence list (the framework's libraries and none of Android's, each licence with its text) |
 | `sharedUI/commonTest` (Android host) | Linux | `PassportViewModel`: the first load, and a refresh during a refresh, with `Dispatchers.setMain` |
 
 The tests use hand-written fakes (`Fixtures.kt`), no mocking library, and a fixed clock.

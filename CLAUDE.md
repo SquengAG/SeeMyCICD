@@ -170,3 +170,16 @@ To see the app, install the Simulator build with `xcrun simctl install`, or the 
   same broken merge. `./gradlew :androidApp:mergeDebugResources --rerun-tasks` fixed it.
 - **`gradle/gradle-daemon-jvm.properties` asks for Azul Zulu 21**, so the workflows install
   `zulu` 21. Any other JDK makes Gradle download Zulu first.
+- **A library under a new licence fails the build, on purpose.** AboutLibraries lists each
+  build's libraries for the apps' *Open-source licenses*, and only Apache-2.0, and MIT for
+  slf4j, are allowed. Don't just widen the list: the licence has to be read, and its text added
+  to `aboutlibraries/licenses/`, in both build files (docs/code.md, *Open-source licences*).
+- **AboutLibraries exports nothing for a Kotlin/Native target.** On 2026-12-21, its
+  `exportLibraryDefinitionsIosArm64` wrote an empty list, because the plugin only reads
+  configurations called `…CompileClasspath` or `…RuntimeClasspath`, and Kotlin/Native's are
+  `…CompileKlibraries`. `sharedLogic` exports `metadataIosMain` instead and corrects it against
+  what the framework links (`generateThirdPartyLicenses`). The plugin's strict mode also only
+  works in its Android plugin, so that task checks the licences for iOS.
+- **The Gradle daemon can die while Xcode links the framework** ("Gradle build daemon
+  disappeared unexpectedly", on 2026-12-21, with other daemons still running). Run
+  `./gradlew --stop`, then build again.

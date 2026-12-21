@@ -6,6 +6,7 @@ import com.squeng.seemycicd.adapters.platform.IosInstallSourceLookup
 import com.squeng.seemycicd.adapters.platform.IosPlatformFacts
 import com.squeng.seemycicd.adapters.platform.StoreEnvironmentProbe
 import com.squeng.seemycicd.domain.SeeMyCicd
+import com.squeng.seemycicd.generated.ThirdPartyLicenses
 import com.squeng.seemycicd.presentation.PassportPresenter
 import io.ktor.client.engine.darwin.Darwin
 import kotlin.time.Clock
@@ -27,4 +28,11 @@ object IosComposition {
         )
         return PassportPresenter(app, Clock.System)
     }
+
+    /**
+     * The framework's third-party libraries and their licences, as AboutLibraries' JSON, which
+     * the iOS app lists under "Open-source licenses". The build generates it (see
+     * sharedLogic/build.gradle.kts); Swift reads it as `IosComposition.shared.thirdPartyLicenses`.
+     */
+    val thirdPartyLicenses: String get() = ThirdPartyLicenses.JSON
 }

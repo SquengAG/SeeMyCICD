@@ -20,6 +20,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:exported="false"
+            android:name=".LicensesActivity"
+            android:parentActivityName=".MainActivity" />
     </application>
 
 </manifest>
