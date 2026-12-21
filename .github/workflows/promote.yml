@@ -1,0 +1,192 @@
+name: Promote
+
+# Moves a build that release.yml put on Play's internal track to production, as a staged
+# rollout. It builds nothing, so production gets the very binary the testers had.
+#
+# Start it by hand from the release's tag: Actions → Promote → Run workflow → Use workflow from
+# → Tags → v1.2.3. Google's token exchange and the production environment both accept v* tags
+# only, and the environment waits for a reviewer's approval.
+# - guard: the run is on a release tag
+# - promote: finds the tag's build on production or on the internal track, and puts it on
+#   production for the chosen share of users. Later runs from the same tag raise the share,
+#   complete the rollout (100%) or halt it.
+#
+# Play stages updates only: an app's first production release goes to everyone at once (100%).
+# A new version's first run sends it to Google's review, and the rollout starts once Google
+# approves it.
+
+on:
+  workflow_dispatch:
+    inputs:
+      rollout:
+        description: Share of production users who get the build (100% for the app's first release), or halt
+        type: choice
+        options: [ '10%', '20%', '50%', '100%', halt ]
+        default: '10%'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # Named, bash also stops when any command of a pipeline fails (-o pipefail).
+    shell: bash
+
+concurrency:
+  # One promotion at a time, never cancelled halfway. release.yml's upload opens edits of its
+  # own; if both commit at the same moment, Play refuses the later one, which can be re-run.
+  group: promote
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: Tag of a release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+    - name: Check the tag
+      id: tag
+      env:
+        REF: ${{ github.ref }}
+      run: |
+        # Fails here, before anyone is asked to approve a run that the production
+        # environment would refuse anyway.
+        if [[ ! "$REF" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo "::error::Run this from the tag of the release to promote (Use workflow from → Tags → v1.2.3), not from $REF."
+          exit 1
+        fi
+        echo "version=${REF#refs/tags/v}" >> "$GITHUB_OUTPUT"
+
+  promote:
+    name: Promote to production
+    needs: guard
+    runs-on: ubuntu-latest
+    # For the service account that may release to production, behind a reviewer's approval.
+    environment: production
+    timeout-minutes: 10
+    permissions:
+      id-token: write # to exchange the job's GitHub token for the service account's token
+    env:
+      VERSION: ${{ needs.guard.outputs.version }}
+      ROLLOUT: ${{ inputs.rollout }}
+      PACKAGE_NAME: com.squeng.seemycicd
+    steps:
+    - name: Authenticate to Google
+      id: google
+      # No key: Google trusts this repository's GitHub tokens on v* tags, and the production
+      # environment may act as its service account (TODO.md, Stage 3).
+      uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+      with:
+        workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+        service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+        token_format: access_token
+        access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+        access_token_lifetime: 900s
+        # Only the token, which the action masks in the log. No credentials file.
+        create_credentials_file: false
+        export_environment_variables: false
+    - name: Promote the build
+      # Four requests to the Play Developer API, as in release.yml:
+      # https://developers.google.com/android-publisher/tracks#staged_rollouts
+      env:
+        ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+      run: |
+        set -euo pipefail
+        api="https://androidpublisher.googleapis.com/androidpublisher/v3/applications/$PACKAGE_NAME"
+        # A request to the API. If Play refuses, the log shows Play's reason.
+        play() {
+          local response
+          if response=$(curl --silent --show-error --fail-with-body \
+              --header "Authorization: Bearer $ACCESS_TOKEN" "$@"); then
+            printf '%s\n' "$response"
+          else
+            printf '%s\n' "$response" >&2
+            echo "::error::Play: $(jq --raw-output '.error.message // empty' <<< "$response" 2> /dev/null)" >&2
+            return 1
+          fi
+        }
+
+        # 1. An edit: a draft of the app's state on Play, which only a commit publishes.
+        edit=$(play --request POST "$api/edits" | jq --exit-status --raw-output .id)
+        echo "Opened edit $edit."
+
+        # 2. The tracks. The tag's release is on production once a run has promoted it, and
+        #    otherwise on the internal track, where release.yml named it "1.2.3 (45)". The
+        #    internal track keeps only its newest release, so a version that newer builds have
+        #    replaced there can't be promoted any more.
+        tracks=$(play "$api/edits/$edit/tracks")
+        track() { jq --compact-output --arg track "$1" '[.tracks[]? | select(.track == $track)] | first // {}' <<< "$tracks"; }
+        production=$(track production)
+        pick='[.releases[]? | select(.name | startswith($version + " ("))] | first // empty'
+        current=$(jq --compact-output --arg version "$VERSION" "$pick" <<< "$production")
+        release=${current:-$(track internal | jq --compact-output --arg version "$VERSION" "$pick")}
+        if [[ -z "$release" ]]; then
+          echo "::error::Neither production nor the internal track has a release of $VERSION."
+          exit 1
+        fi
+        version_code=$(jq --exit-status --raw-output '.versionCodes[0]' <<< "$release")
+        status=
+        if [[ -n "$current" ]]; then
+          status=$(jq --raw-output .status <<< "$current")
+        fi
+        echo "Found $VERSION ($version_code), ${status:-not yet} on production."
+
+        # 3. The release on production: in progress for a share of users, completed for all,
+        #    or halted at the share it had reached.
+        if [[ "$status" == completed ]]; then
+          echo "::error::$VERSION already reaches every production user."
+          exit 1
+        fi
+        case "$ROLLOUT" in
+          halt)
+            if [[ "$status" != inProgress ]]; then
+              echo "::error::Only a rollout in progress can be halted, and $VERSION is ${status:-not} on production."
+              exit 1
+            fi
+            new_status=halted
+            fraction=$(jq --raw-output .userFraction <<< "$current") ;;
+          100%)
+            new_status=completed
+            fraction= ;;
+          *)
+            if [[ $(jq '[.releases[]?] | length' <<< "$production") == 0 ]]; then
+              echo "::error::Play stages updates only. The app's first production release goes to everyone: run again with 100%."
+              exit 1
+            fi
+            new_status=inProgress
+            fraction=$(jq --null-input --arg percent "${ROLLOUT%\%}" '$percent | tonumber / 100') ;;
+        esac
+        jq --null-input --argjson release "$release" --arg status "$new_status" --arg fraction "$fraction" \
+          '{releases: [$release | {name, versionCodes, releaseNotes, status: $status}
+            + (if $fraction == "" then {} else {userFraction: ($fraction | tonumber)} end)]}' |
+          play --request PUT --header 'Content-Type: application/json' --data-binary @- \
+            "$api/edits/$edit/tracks/production" | jq .
+
+        # 4. The commit, which publishes the edit and sends it to Google's review. While an
+        #    earlier change is still in review, fail rather than cancel that review and start
+        #    it again, which is the API's default.
+        commit="$api/edits/$edit:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW"
+        if ! response=$(curl --silent --show-error --fail-with-body --request POST \
+            --header "Authorization: Bearer $ACCESS_TOKEN" "$commit"); then
+          if ! jq --exit-status '.error.message // "" | contains("changesNotSentForReview")' \
+              <<< "$response" > /dev/null 2>&1; then
+            printf '%s\n' "$response" >&2
+            echo "::error::Play: $(jq --raw-output '.error.message // empty' <<< "$response" 2> /dev/null)"
+            exit 1
+          fi
+          # Play refuses to send some changes for review through the API, for example while
+          # Play Console holds changes of its own that haven't been sent. Then commit without
+          # sending, and send everything from Play Console.
+          echo "::warning::Committed without sending it for review. Send the changes from Play Console's Publishing overview."
+          response=$(play --request POST "$commit&changesNotSentForReview=true")
+        fi
+        jq . <<< "$response"
+
+        case "$new_status" in
+          halted) said="halted at $(jq --null-input --arg fraction "$fraction" '$fraction | tonumber * 100 | round')%" ;;
+          completed) said="for every user" ;;
+          *) said="for $ROLLOUT of users" ;;
+        esac
+        echo "### $VERSION ($version_code) on production, $said" >> "$GITHUB_STEP_SUMMARY"

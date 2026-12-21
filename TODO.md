@@ -627,13 +627,34 @@ build (Stage 3), then `promote.yml`, and then the App Store.
         `1ee50c6`, every job in its first attempt, in 11½ minutes. Build 7 passes on the Pixel
         from the internal track and on the iPad mini from TestFlight: *Open-source licenses*
         lists the libraries, a tap shows a licence's text, and back returns to the passport.
-- [ ] `promote.yml`: `workflow_dispatch`, in environment `production`. It promotes the build from
-      Play's internal track to production as a staged rollout, through the Play Developer API
-      like the upload (`edits.tracks.update` with `status: inProgress` and a `userFraction`),
-      and a second run completes the rollout.
+- [x] `promote.yml` (built on 21 December 2026): `workflow_dispatch`, in environment
+      `production`. It promotes the build from Play's internal track to production as a staged
+      rollout, through the Play Developer API like the upload (`edits.tracks.update` with
+      `status: inProgress` and a `userFraction`). Later runs raise the share, complete the
+      rollout or halt it. How it behaves: [README.md](README.md#promotion).
+  - It runs from a release's tag only. Google's token exchange (Stage 3) and the `production`
+    environment accept `v*` tags only, and a run uses the workflow file as it is at that tag.
+    So build 7 (`v1.0.6`), tagged before the file existed, can't be promoted with it.
+  - Play stages updates only, so an app's first production release goes to everyone
+    ([Play Console Help](https://support.google.com/googleplay/android-developer/answer/6346149)).
+    The workflow refuses anything but 100% while production is empty.
+  - It commits with `changesInReviewBehavior=ERROR_IF_IN_REVIEW`. The API's default cancels a
+    review that's under way and starts it again.
+  - Tested on 21 December 2026 against a fake Play API: the first release at 100% and refused
+    at 10%, an update at 10%, raised to 50%, halted, an unknown version, a completed release,
+    a review under way, and a commit that Play won't send for review. zizmor finds nothing.
+- [ ] Production's countries: **Switzerland only**, before the first run. Probably *Testen und
+      veröffentlichen* → *Produktion* → *Länder/Regionen* (unverified).
+- [ ] Tag `v1.0.7` (build 8), the first release that contains `promote.yml`, and check build 8
+      on the Pixel and the iPad as usual.
+- [ ] Run *Promote* from tag `v1.0.7` with **100%**, and approve it for the `production`
+      environment. Google then reviews the release and the store listing, which can take
+      days; Play Console shows where it stands. If the run warns that it committed without
+      sending anything for review, send the changes from *Veröffentlichungen – Übersicht*.
+- [ ] A later version shows the staged rollout: from its tag, 10%, then 50%, then 100%.
 - [ ] Submit to the App Store by hand the first time: metadata, screenshots, review notes, and a
-      phased release. First change the version page's version from 1.0.0 to the submitted
-      build's (Stage 3).
+      phased release. First change the version page's version from 1.0.0 to 1.0.7, so both
+      stores get the same version, and submit build 8 (Stage 3).
 - [ ] Optionally, automate App Store submission through the App Store Connect API.
 
 ## Later

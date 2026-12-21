@@ -141,6 +141,9 @@ Copy `.github/` and `SECURITY.md`:
     token, then refuses the service account's token with "Permission
     'iam.serviceAccounts.getAccessToken' denied", and its IAM Troubleshooter answers "principal
     not found".
+- `workflows/promote.yml`: Play's internal track to production, started by hand from a
+  release's tag. It needs the `production` environment, with a required reviewer, and its own
+  service account (Stage 3 of [TODO.md](../TODO.md)).
 - `dependabot.yml`: version updates
 - `SECURITY.md`: how to report a vulnerability. Rewrite it for your app (see below).
 - the signing patterns at the end of `.gitignore` (`*.jks`, `*.keystore`, `*.p8`, `*.p12`,
@@ -154,7 +157,7 @@ personal data or payments should take every security report privately. GitHub's 
 vulnerability reporting does that for public repositories; a private repository needs another
 channel, such as an email address that more than one person reads.
 
-The promotion workflow will join them in Stage 6 ([TODO.md](../TODO.md)). Then adjust:
+Then adjust:
 
 | In | What | Here |
 |---|---|---|
@@ -170,6 +173,7 @@ The promotion workflow will join them in Stage 6 ([TODO.md](../TODO.md)). Then a
 | `README.md` | The Scorecard badge's owner and repository | `github.com/SquengAG/SeeMyCICD` |
 | `release.yml`, `android` job | The bundle task and its output, and your upload key's certificate (`keytool -list -v -keystore …` shows its SHA-256) | `:androidApp:bundleRelease`, `UPLOAD_CERTIFICATE_SHA256` |
 | `release.yml`, `play` job | The package name, and the repository variable `PLAY_UPLOADS`, set to `true` once the first bundle is on Play | `com.squeng.seemycicd` |
+| `promote.yml` | The package name | `com.squeng.seemycicd` |
 | `release.yml`, `ios` job | The team, the bundle ID and the app's Apple ID in App Store Connect (*App Information*), plus the runner image and Xcode as in `test.yml` | `2R4VM7C354`, `com.squeng.seemycicd`, `6845942560` |
 | `iosApp/ExportOptions.plist` | The team again, and the App Store profile's name for your bundle ID | `2R4VM7C354`, `SeeMyCICD App Store` |
 

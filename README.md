@@ -61,7 +61,8 @@ flowchart TD
 | Supply-chain rating: [`scorecard.yml`](.github/workflows/scorecard.yml), OpenSSF Scorecard | push to `main`, Mondays | ✅ |
 | The build passport app (see [Architecture](#architecture)) | | ✅ |
 | Release to Play's internal track and TestFlight: [`release.yml`](.github/workflows/release.yml) | tag `v*` | ✅ |
-| Promotion to production: `promote.yml` | manual, behind an approval | planned |
+| Promotion to Play's production track: [`promote.yml`](.github/workflows/promote.yml) | by hand, from a release's tag, behind an approval | built, first run with `v1.0.7` |
+| Submission to the App Store | by hand, in App Store Connect | planned |
 
 The planned stages, and what has to be set up by hand for them, are in [TODO.md](TODO.md).
 
@@ -125,7 +126,27 @@ may create, and which nobody may move or delete afterwards:
   signed from a keychain that exists for this run only, checked, attested, and uploaded with
   Apple's `altool`.
 
-Nothing reaches production without a separate, approved promotion (Stage 6).
+Nothing reaches production without a separate, approved promotion.
+
+### Promotion
+
+[`promote.yml`](.github/workflows/promote.yml) moves a build from Play's internal track to
+production. It builds nothing, so production users get the very binary the testers had.
+
+- **Started by hand, from the release's tag:** *Run workflow* → *Use workflow from* → *Tags*
+  → `v1.2.3`, and a share of users: 10, 20, 50 or 100 %, or *halt*. Google's token exchange
+  and the `production` environment accept only `v*` tags, so a run from `main` gets nowhere.
+- **Behind an approval:** the `production` environment waits for a reviewer, and only it may
+  act as the service account that may release to production.
+- **A staged rollout:** the first run from a tag puts the build on production for that share
+  of users, and Google reviews it. Later runs from the same tag raise the share, complete the
+  rollout at 100 %, or halt it. An app's very first production release can't be staged, and
+  goes to everyone.
+- **No restarted reviews:** while Google reviews an earlier change, a run fails instead of
+  cancelling that review, which is what Play's API would do by default.
+
+The App Store gets the same build from TestFlight by hand, in App Store Connect, with a phased
+release.
 
 ## Architecture
 
