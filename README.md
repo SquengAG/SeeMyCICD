@@ -62,7 +62,7 @@ flowchart TD
 | The build passport app (see [Architecture](#architecture)) | | ✅ |
 | Release to Play's internal track and TestFlight: [`release.yml`](.github/workflows/release.yml) | tag `v*` | ✅ |
 | Promotion to Play's production track: [`promote.yml`](.github/workflows/promote.yml) | by hand, from a release's tag, behind an approval | built; 1.0.7, the first production release, went through Play Console |
-| Submission to the App Store | by hand, in App Store Connect | planned |
+| Submission to the App Store | by hand, in App Store Connect | ✅ 1.0.7, the first, approved on 23 December 2026 |
 
 The planned stages, and what has to be set up by hand for them, are in [TODO.md](TODO.md).
 
@@ -149,8 +149,9 @@ production. It builds nothing, so production users get the very binary the teste
 - **No restarted reviews:** while Google reviews an earlier change, a run fails instead of
   cancelling that review, which is what Play's API would do by default.
 
-The App Store gets the same build from TestFlight by hand, in App Store Connect, with a phased
-release.
+The App Store gets the same build from TestFlight by hand, in App Store Connect, with notes for
+App Review ([docs/store-texts.md](docs/store-texts.md#app-review-notes)). From the second version
+on, a phased release paces the automatic updates.
 
 ## Architecture
 

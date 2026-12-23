@@ -10,7 +10,9 @@ ways:
 
 After those come [the security settings](#security-settings),
 [how to read Scorecard's score](#reading-scorecards-score),
-[the first release](#the-first-release),
+[the first release](#the-first-release) and
+[the first production release](#the-first-production-release),
+[the signing material to keep](#signing-material-what-to-keep),
 [the differences a private repository makes](#if-the-repository-is-private),
 [when to run jobs on your own or rented hardware](#self-hosted-and-third-party-runners), and
 [what this project leaves out on purpose](#left-out-on-purpose).
@@ -149,7 +151,8 @@ Copy `.github/` and `SECURITY.md`:
 - `SECURITY.md`: how to report a vulnerability. Rewrite it for your app (see below).
 - the signing patterns at the end of `.gitignore` (`*.jks`, `*.keystore`, `*.p8`, `*.p12`,
   `*.mobileprovision`), so an upload keystore or an App Store Connect key can't be committed
-  by accident, and the two after them (`*.aab`, `*.apk`), for bundles downloaded from a run
+  by accident ([what to keep of them instead](#signing-material-what-to-keep)), and the two
+  after them (`*.aab`, `*.apk`), for bundles downloaded from a run
 
 **Choose the reporting channel by what's at stake.** This project accepts public issues for the
 apps, which have no accounts and no personal data. It asks for private reports only about the
@@ -413,6 +416,72 @@ are translations. [TODO.md](../TODO.md), Stage 6, has the German ones.
 - **AI-made assets.** Play asks whether the icon and the feature graphic were made or edited
   with AI, and labels in the Play Store those you declare. The declaration is yours. SeeMyCICD
   declares both, because an AI wrote their geometry.
+
+## Signing material: what to keep
+
+Setting up the release lane (Stages 3 and 5 of [TODO.md](../TODO.md)) leaves a handful of files
+on the computer that made them, usually in `~/Downloads`. Three of them must be kept, and the
+rest deleted. **GitHub's secrets can't be read back:** once a file is in the `testing`
+environment, its backup is the only copy anyone can retrieve. The app signing key that users'
+devices see is Google's, under Play App Signing, so there's nothing to keep for it.
+
+**Keep:**
+
+| File | What | Keep with it | Reaches | Lost, it costs |
+|---|---|---|---|---|
+| the upload keystore, e.g. `seemycicd-upload.jks` | the key Play accepts uploads from | its password (PKCS12 has one for the keystore and the key) and the alias | this app only | an upload key reset in Play Console, which Google has to approve |
+| `distribution.p12` | the Apple Distribution certificate and its private key | its password, and the expiry date of the certificate and the profile, a year after their creation | every app of the team, given a profile for it | a new certificate and profile, and their secrets replaced |
+| `AuthKey_<key ID>.p8` | the App Store Connect API key, unencrypted | the key ID and the issuer ID | every app of the team, as far as the key's role allows | revoking it, a new key, and its secrets replaced |
+
+**Delete:**
+
+- `distribution.key`: the certificate's private key, **unencrypted**, because the CSR's command
+  has `-nodes`. It's inside the `.p12`.
+- `distribution.csr`, `distribution.cer` and `distribution.pem`: the request and the
+  certificate, which are public. The certificate is inside the `.p12` as well.
+- the `.mobileprovision`: not secret, and the developer account offers it again
+- bundles and IPAs downloaded from a run, for example to check their attestation
+
+**How to keep them:**
+
+- A password manager that holds files can hold all three, with their passwords. One that
+  holds only logins, such as a browser's, keeps the passwords, and an encrypted disk image the
+  files. macOS makes one without extra software, and asks for its password:
+  ```shell
+  hdiutil create -size 10m -fs APFS -encryption AES-256 \
+    -volname "SeeMyCICD signing" SeeMyCICD-signing.dmg
+  ```
+  Put its password in the password manager, and a text file into the image next to the three
+  files: the alias, the IDs, the expiry dates, what reaches the team's other apps, and the names
+  of the entries that hold the passwords.
+- Keep two copies, in different places, such as cloud storage and a USB stick. AES-256 makes
+  the cloud copy safe; what matters is that both copies can't be lost together.
+- Test a copy once, with the checks below. A backup nobody has opened is a hope, not a backup.
+- One image per app, like one key per app, lets either app's material be handed over or
+  cleaned up on its own. One image for all of a team's apps is simpler, and hardly riskier,
+  since the Apple certificate and the API key reach all of them anyway.
+
+**The checks** read the files without changing them. Run them in a terminal of your own, where
+the passwords stay:
+
+- `keytool -list -v -keystore <the .jks>`: the alias, and the SHA-256 fingerprint that
+  `release.yml` checks (`UPLOAD_CERTIFICATE_SHA256`). A wrong password says "keystore password
+  was incorrect".
+- `/usr/bin/openssl pkcs12 -in distribution.p12 -info -noout`: "MAC verified OK", then a
+  *Certificate bag* and a *Shrouded Keybag*, which is the encrypted private key. Its
+  encryption is old (Triple DES), because macOS's `security` must import it, so the password
+  should be long and random.
+- `/usr/bin/openssl pkey -in AuthKey_<key ID>.p8 -noout`: no output means the key is intact.
+  It has no password at all, so it depends on where it's kept.
+
+**Deleting on a Mac:** with FileVault on, the disk is encrypted, and `rm` or an emptied Bin is
+enough. Overwriting a file doesn't reliably erase it on an SSD anyway. A Time Machine backup
+made in the meantime holds copies too.
+
+**When they expire:** the certificate and the profile after a year. Renew them a month before,
+replace the secrets, revoke the old certificate, and update the image (TODO.md, *Later*). The
+upload key is valid as long as `keytool -validity` said (until 2054 here), and an API key
+until it's revoked.
 
 ## Reading Scorecard's score
 

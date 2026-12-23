@@ -44,6 +44,7 @@ screenshots followed on 21 December 2026, from [brand/](../brand/README.md#store
 | Promotional text | App Store | 170 characters | 150 |
 | Keywords | App Store | 100 bytes | 98 |
 | Description | App Store | 4000 characters | 1476 |
+| App Review notes | App Store | 4000 characters | 1029 |
 | App name | Play | 30 characters | 9 |
 | Short description | Play | 80 characters | 79 |
 | Full description | Play | 4000 characters | 1535 |
@@ -97,6 +98,26 @@ NOTHING ELSE
 • It only reads GitHub's public API, without signing in. GitHub allows 60 such requests an hour per network address, and a refresh costs two.
 
 The source code, the workflows and a guide to reusing them: github.com/SquengAG/SeeMyCICD
+```
+
+### App Review notes
+
+Not public: the version page's *App Review information*, for Apple's reviewers. They explain
+the two sections that may look wrong on a review device: StoreKit's sandbox, which
+`AppTransactionProbe` shows as TestFlight, and GitHub's allowance on a shared network, which
+`PassportPresenter`'s `errorText` reports. Sent with the first submission, 1.0.7, on
+22 December 2026.
+
+```
+SeeMyCICD is a free teaching app from Squeng AG about CI/CD (continuous integration and delivery) for mobile apps. It shows where this very copy came from: the commit, the GitHub Actions run, the runner image and the toolchain that built it, how it was installed, and the project's pipeline at work. Its code and workflows are open source: https://github.com/SquengAG/SeeMyCICD
+
+There is no account, no sign-in, no purchase and no advertising, and the app collects no data.
+
+Two things may look unusual on a review device:
+- "How it got here" asks StoreKit's AppTransaction where the app was installed from. On a review device it may show "TestFlight" (StoreKit's sandbox) or "Unknown", rather than "App Store".
+- "Live pipeline" reads GitHub's public REST API without signing in. GitHub allows 60 such requests an hour per IP address, and a refresh costs two, so on a network shared by many devices the allowance may be used up. The section then says so, and when it resets. Everything else works offline.
+
+Links open in Safari.
 ```
 
 ## Google Play

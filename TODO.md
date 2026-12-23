@@ -100,8 +100,10 @@ secret and variable names below are proposals that Stages 4 and 5 will settle.
       alias `upload`, RSA 4096, valid until 26 April 2054. Its certificate's SHA-256
       fingerprint, which Play Console will show once it knows the upload key:
       `11:47:20:33:87:65:43:C5:A9:D2:11:2D:DC:B4:03:22:3F:C5:71:9F:3D:0D:CB:D9:E5:A7:48:E0:44:2E:05:06`.
-      It exists in two places only: the `testing` environment (below) and one backup in a
-      password manager. No computer needs it, since only CI signs releases, and it never goes
+      It exists in two places only: the `testing` environment (below) and the backup, an
+      encrypted disk image with copies in two places, whose password, and the keystore's, are
+      in Paul's password manager (since 23 December 2026; docs/adopting.md, *Signing material:
+      what to keep*). No computer needs it, since only CI signs releases, and it never goes
       into git (`.gitignore` excludes `*.jks` and `*.keystore`, as well as `*.p8` for Apple's
       API key).
 - [x] In Google Cloud, a project of SeeMyCICD's own, apart from Deposplit's:
@@ -299,7 +301,7 @@ holds exists.
   - Apple doesn't say whether an App Manager key may sign with cloud-managed certificates, and
     a key, unlike a user, has no option for it. Stage 5 finds out (below).
   - The `.p8`, which Apple lets you download once only, exists in two places: the `testing`
-    environment and one backup in a password manager, next to the upload keystore's.
+    environment and the upload keystore's disk image (above), with its key ID and issuer ID.
 - [x] A TestFlight internal testing group (11 December 2026): *Internal*, like Play's internal
       track, with automatic distribution, so every build CI uploads reaches it. Its one tester
       is Paul, whose test device is an iPad mini: iPadOS runs the iPhone-only app in its
@@ -548,9 +550,15 @@ holds exists.
   - `IOS_DISTRIBUTION_P12_BASE64`, from `distribution.p12`
   - `IOS_DISTRIBUTION_P12_PASSWORD`
   - `IOS_APP_STORE_PROFILE_BASE64`, from the downloaded `.mobileprovision`
-- [x] Keep `distribution.p12` and its password in the password manager, next to the upload
-      keystore and the `.p8`, and note when the certificate and the profile expire, a year
-      after their creation. Then delete the folder: the private key exists nowhere else.
+- [x] Keep `distribution.p12` next to the upload keystore and the `.p8`, in their disk image,
+      with its password in the password manager, and note when the certificate and the profile
+      expire, a year after their creation. Then delete the folder: the private key exists
+      nowhere else. Kept so on 23 December 2026, with the three files checked in the image
+      (`keytool` and `openssl`). What to keep and what to delete: docs/adopting.md, *Signing
+      material: what to keep*.
+  - [x] Deleted the working files on 23 December 2026, and emptied the Bin. They had ended up
+        in `~/Downloads`, where the browser saves: the three kept ones, `distribution.key`,
+        `.cer` and `.pem`, the profile, and build 5's IPA from the attestation check.
 - [x] `v1.0.3` went onto `a9bbdc4` by mistake, the commit that still signs in Apple's cloud,
       because the tag command from `v1.0.2` named that commit. Release run 4
       ([49506627460](https://github.com/SquengAG/SeeMyCICD/actions/runs/49506627460)) was
@@ -660,7 +668,8 @@ build (Stage 3), then `promote.yml`, and then the App Store.
       so the release jobs were skipped. *Re-run failed jobs*: the second attempt passed, the
       TestFlight job after another 5 minutes' wait for a runner. Build 8 passes on the Pixel
       from the internal track.
-  - [ ] Build 8 on the iPad mini from TestFlight.
+  - [x] Build 8 passes on the iPad mini from TestFlight (22 December 2026), its run shown as
+        attempt 2.
 - [x] Ran *Promote* from tag `v1.0.7` with **100%** and approved it (run
       [50823735797](https://github.com/SquengAG/SeeMyCICD/actions/runs/50823735797)). It failed
       at the track update with "Only releases with status draft may be created on draft
@@ -687,9 +696,28 @@ build (Stage 3), then `promote.yml`, and then the App Store.
         in Switzerland under its own name, no longer "com.squeng.seemycicd (unreviewed)".
 - [ ] A later version is `promote.yml`'s first run to reach Play, and shows the staged rollout:
       from its tag, 10%, then 50%, then 100%.
-- [ ] Submit to the App Store by hand the first time: metadata, screenshots, review notes, and a
-      phased release. First change the version page's version from 1.0.0 to 1.0.7, so both
-      stores get the same version, and submit build 8 (Stage 3).
+- [x] Submitted to the App Store by hand the first time (22 December 2026), on version 1.0.0's
+      page (Stage 3):
+  - the version changed from 1.0.0 to 1.0.7 first, so both stores have the same version, and
+    because *Build* only offers builds of the page's version. Then build 8 under *Build*, with
+    no question about export compliance, since the build declares no non-exempt encryption.
+  - *App Review information*: no sign-in, Paul's contact details, and the notes from
+    [docs/store-texts.md](docs/store-texts.md#app-review-notes), which explain StoreKit's
+    sandbox and GitHub's allowance on a shared network.
+  - released automatically once approved, like Play with managed publishing off: **Diese
+    Version automatisch nach der App-Prüfung veröffentlichen, frühestens am** 22 Dec. 2026,
+    09:00 GMT. That time is past before Apple can approve, so the version goes live as soon
+    as it's approved. A phased release only paces automatic updates for existing users, so it
+    starts with the next version.
+  - **Zur Prüfung hinzufügen** leads to a *Übermittlungsentwurf* that holds the version and
+    its build, 1.0.7 (8), then **Zur Prüfung übermitteln**. Apple says review can take up to
+    48 hours, and emails the result.
+  - [x] Approved on 23 December 2026 at 00:26 CET, about 15 hours after the submission, on the
+        first attempt: "eligible for distribution", and Apple's "Welcome to the App Store".
+        The product page is <https://apps.apple.com/app/seemycicd/id6845942560>, which Apple
+        says can take up to 24 hours to appear.
+  - [ ] A copy from the App Store says *Installed from: App Store*, which no build has shown
+        yet.
 - [ ] Optionally, automate App Store submission through the App Store Connect API.
 
 ## Later
